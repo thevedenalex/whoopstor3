@@ -132,7 +132,6 @@ static void box_draw(uint8_t b, uint16_t bg)
     }
     p = b - 3; x = box_x(p % 3); y = cell_y(p);
     lcd_fill(x, y, UI_BOX_W, UI_CELL_H, bg);
-    lcd_fill(x + UI_BADGE_X, y + 2, UI_BADGE_W, UI_CELL_H - 4, th(R_BADGE0 + p));
     for (k = 0; k < 3; k++) shown[3 + p * 3 + k][0] = 0;
 }
 
@@ -187,7 +186,7 @@ static uint8_t mixed(const ui_state_t *s)
 static void header(const ui_state_t *s, uint8_t e, char XD *t) REENT
 {
     static const CODE char *const ALARM[] = { "", "VIN!", "VCC!", "RAIL!", "", "V LIMIT" };   /* by STOP_* */
-    uint16_t col = th(R_TEXT), bg = s->run ? th(R_RUN) : th(R_BOX);
+    uint16_t col = s->run ? th(R_RUNTX) : th(R_TEXT), bg = s->run ? th(R_RUN) : th(R_BOX);
     if (s->ps) {                                     /* port settings: what this is, the port, what the keys do */
         if (e == 0) scopy(t, "PORTS");
         else if (e == 1) {
@@ -202,6 +201,7 @@ static void header(const ui_state_t *s, uint8_t e, char XD *t) REENT
         else if (s->usb_off && s->tphase) { scopy(t, "USB OFF"); col = th(R_GOOD); }   /* 1 s in 4 */
         else { fmt_vin(t, cal_vin_mv(s->vin)); col = s->usb_off ? th(R_GOOD) : th(R_VIN); }
     } else fmt_v2(t, cal_port_mv(s->tgt));
+    if (s->run) col = th(R_RUNTX);                 /* the running header is a red bar with black text, always */
     pad(t, 7);
     box(e, bg);
     put(e, box_x(e) + UI_HDR_TX, UI_HDR_Y + UI_HDR_TY, 2, col, bg, t);
