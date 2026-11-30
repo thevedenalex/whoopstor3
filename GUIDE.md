@@ -1,331 +1,362 @@
-# OpenWS3 user guide
+# Руководство пользователя OpenWS3
 
-How to use a WhoopStor V3 charger running OpenWS3: reading the screen, starting a charge, and what every setting does.
-All pictures are what the unit's 160 x 80 screen shows; they are drawn by the firmware's own screen code (`make screens`).
+Как пользоваться зарядкой WhoopStor V3 с прошивкой OpenWS3: читать экран, запускать зарядку и что
+делает каждая настройка. Все картинки — то, что показывает экран устройства 160 x 80; их рисует
+собственный экранный код прошивки (`make screens`).
 
-> **This firmware is early.** You are charging lithium cells with software that is still being tested. Stay with the
-> charger and use it at your own risk. See `README.md` for the status and for how to install it.
+> **Прошивка молодая.** Вы заряжаете литиевые банки программой, которая всё ещё тестируется.
+> Не оставляйте зарядку без присмотра — всё на ваш страх и риск. Статус и способ установки — в `README.md`.
 
-## Contents
+## Содержание
 
-1. [The two buttons](#the-two-buttons)
-2. [Start up](#start-up)
-3. [The main screen](#the-main-screen)
-4. [Charging](#charging)
-5. [Per-port settings](#per-port-settings)
-6. [The menu](#the-menu)
-7. [Running from a weak supply: the limits](#running-from-a-weak-supply-the-limits)
-8. [USB data with XT60 power](#usb-data-with-xt60-power)
-9. [Themes](#themes)
-10. [Sounds](#sounds)
-11. [Default settings](#default-settings)
-12. [When something is wrong](#when-something-is-wrong)
+1. [Две кнопки](#две-кнопки)
+2. [Запуск](#запуск)
+3. [Главный экран](#главный-экран)
+4. [Зарядка](#зарядка)
+5. [Настройки портов](#настройки-портов)
+6. [Меню](#меню)
+7. [Слабый источник питания и лимиты](#слабый-источник-питания-и-лимиты)
+8. [Данные по USB при питании от XT60](#данные-по-usb-при-питании-от-xt60)
+9. [Темы](#темы)
+10. [Звуки](#звуки)
+11. [Настройки по умолчанию](#настройки-по-умолчанию)
+12. [Когда что-то не так](#когда-что-то-не-так)
 
-## The two buttons
+## Две кнопки
 
-There are two buttons under the screen: **left (B1)** and **right (B2)**. Everything is done with four gestures:
+Под экраном две кнопки: **левая (B1)** и **правая (B2)**. Всё делается четырьмя жестами:
 
-| Gesture | Name in this guide | Where |
+| Жест | Имя в этом руководстве | Где работает |
 |---|---|---|
-| tap one button | **B1** / **B2** | everywhere |
-| hold one button | **hold B1** / **hold B2** | on the main screen |
-| tap both together | **OK** | everywhere |
-| hold both together for 0.8 s (a beep) | **BACK** | menus and port settings |
+| тап одной кнопкой | **B1** / **B2** | везде |
+| удержание одной кнопки | **hold B1** / **hold B2** | на главном экране |
+| тап обеими вместе | **OK** | везде |
+| удержание обеих 0.8 с (сигнал) | **BACK** | в меню и настройках портов |
 
-In the menus a held single button repeats, faster the longer you hold it, so long value lists scroll quickly.
-To press both buttons together, press them within about 0.2 s of each other and release.
+В меню удержанная кнопка повторяет действие, тем быстрее, чем дольше держите — длинные списки
+значений листаются быстро. Чтобы нажать обе кнопки вместе, нажмите их с разницей не больше ~0.2 с
+и отпустите.
 
-## Start up
+## Запуск
 
-The unit shows its logo and beeps twice, then the main screen. It needs an input of about 4.6 V or more: below that it shows
-`INPUT LOW` and waits until a supply is connected.
+Устройство показывает заставку и дважды сигналит, затем — главный экран. Нужен вход от ~4.6 В и
+выше: ниже оно показывает `INPUT LOW` и ждёт, пока подключат питание.
 
-| Logo | No input |
+| Заставка | Нет входа |
 |---|---|
 | <img src="docs/screens/splash.png" width="320"> | <img src="docs/screens/input_low.png" width="320"> |
 
-## The main screen
+## Главный экран
 
 <img src="docs/screens/main_idle.png" width="480">
 
-**Top row, three boxes**
+**Верхний ряд, три окна**
 
-| Box | Shows |
+| Окно | Показывает |
 |---|---|
-| left | the charge current each port gets (`0.3A`). A `*` after it means some port has its own current or is switched off |
-| middle | the input voltage (`5.00V`). When the unit stops on its own, the reason replaces it, see [When something is wrong](#when-something-is-wrong) |
-| right | the target voltage the cells are charged to (`4.20V`) |
+| левое | ток зарядки каждого порта (`0.3A`). Звёздочка `*` после него — у какого-то порта свой ток или он выключен |
+| среднее | входное напряжение (`5.00V`). Когда устройство останавливается само, причину показывают здесь, см. [Когда что-то не так](#когда-что-то-не-так) |
+| правое | целевое напряжение, до которого заряжаются банки (`4.20V`) |
 
-The boxes turn red while charging.
+Во время зарядки окна краснеют.
 
-**The six cells** are the six ports, numbered by the coloured tab. Each shows the port's voltage and, below it, what it is doing.
-An empty port reads `0.00V`. A cell reading below 1.00 V is treated as not there: a deeply discharged cell is not charged.
+**Шесть ячеек** — шесть портов, с номером на цветной плашке. Каждая показывает напряжение порта и,
+под ним, чем порт занят. Пустой порт читается как `0.00V`. Ячейка ниже 1.00 В считается пустой:
+глубоко разряженная банка не заряжается.
 
-The line under the voltage and the small square in the corner give the port state:
+Строка под напряжением и маленький квадратик в углу показывают состояние порта:
 
-| Line | Square (CLASSIC theme) | Meaning |
+| Строка | Квадрат (тема CLASSIC) | Значение |
 |---|---|---|
-| `>0.3A` | none | idle: the current this port will charge at when you start |
-| `OFF` (dim) | none | idle, and this port is set to sit the run out |
-| `TEST` | yellow | a cell was found; the charger is checking it before charging |
-| `0.60A` | red | charging, at the measured current |
-| `LIMIT` | red | charging is wanted but an [input limit](#running-from-a-weak-supply-the-limits) holds this port until there is room |
-| `REST` | orange | output off for a moment; the cell voltage is read to decide what to do next |
-| `WAIT` | light green | this port is to be charged, but another cell is far above the target (a full cell on a storage setting) and would hold the supply voltage up; it is discharged first, then this one is tested and charged |
-| `DONE` | white; the whole cell is tinted green | the cell is at the target voltage; the port keeps watching it |
-| `BLEED` | blue | the cell is above the target, so the port discharges it down to the target |
-| `ERR` | magenta, blinking | over-voltage or over-current on that port; it stays off until you remove the cell or stop the run |
+| `>0.3A` | нет | простой: ток, которым порт будет заряжаться после старта |
+| `OFF` (приглушено) | нет | простой, и порт настроен сидеть этот цикл |
+| `TEST` | жёлтый | банка найдена; зарядка проверяет её перед зарядкой |
+| `0.60A` | красный | зарядка, измеренный ток |
+| `LIMIT` | красный | зарядка нужна, но [лимит входа](#слабый-источник-питания-и-лимиты) держит порт, пока не будет места |
+| `REST` | оранжевый | выход на мгновение выключен; напряжение банки читается, чтобы решить, что дальше |
+| `WAIT` | светло-зелёный | порт должен заряжаться, но другая банка сильно выше цели (полная банка на режиме хранения) и поднимет напряжение питания; сначала её разрядят, затем этот порт проверят и зарядят |
+| `DONE` | белый; вся ячейка подсвечена зелёным | банка на целевом напряжении; порт продолжает за ней следить |
+| `BLEED` | синий | банка выше цели, порт разряжает её до цели |
+| `ERR` | маджента, мигает | перенапряжение или сверхток на порту; порт выключен, пока вы не вынете банку или не остановите цикл |
 
-While charging, a port shows its measured current and the current it is aiming for (`>0.6A`) in turn, one second each, and the charge so far (`+35 MAH`) when there is some.
-Tap **B2** to hold one of these on all ports: the measured current (`0.60A`), the target (`>0.6A`), the charge (`+35 MAH`), and around again. After 15 s without a tap, or when the run stops, the ports go back to showing all in turn.
+Во время зарядки порт по очереди, по секунде каждое, показывает измеренный ток и целевой
+(`>0.6A`), а также набранный заряд (`+35 MAH`), если он есть. Тап **B2** закрепляет один из
+этих пунктов на всех портах: измеренный ток (`0.60A`), цель (`>0.6A`), заряд (`+35 MAH`) — и
+снова по кругу. После 15 с без тапа или при остановке цикла порты снова показывают всё по очереди.
 
 <img src="docs/screens/main_charging.png" width="480">
 
-**The charge count.** A port that has taken or given at least 1 mAh since the run started (or since its cell was put in) adds the net
-charge to the line, as a third item while charging or a second one in the other states (`DONE`, `REST`, ...), one second like the others, in small letters for the unit: `+35MAH` went into the cell, `-12MAH` came out of
-it (it was discharged). The sign is always there. The count stops at 999 mAh either way. It stays on a `DONE` port, alternating with
-`DONE`, until the cell is removed. A discharge is estimated from the cell voltage, not measured. The web tool and `fwmon` show the same count.
+**Счётчик заряда.** Порт, принявший или отдавший минимум 1 мА·ч с начала цикла (или с момента
+постановки банки), добавляет в строку итоговый заряд — третьим пунктом во время зарядки или
+вторым в остальных состояниях (`DONE`, `REST`, ...), по секунде, мелкими буквами с единицей:
+`+35MAH` влилось в банку, `-12MAH` вылилось (её разряжали). Знак всегда на месте. Счёт
+останавливается на 999 мА·ч в любую сторону. На порту `DONE` он остаётся, чередуясь с `DONE`,
+пока банку не вынут. Разряд оценивается по напряжению банки, а не измеряется. Веб-инструмент и
+`fwmon` показывают тот же счёт.
 
 <img src="docs/screens/main_counts.png" width="480">
 
-A port held by a limit shows `LIMIT`, and a port set to `OFF` shows `OFF`; the `*` marks that some ports differ from the rest:
+Порт, удерживаемый лимитом, показывает `LIMIT`, а порт с настройкой `OFF` — `OFF`; звёздочка `*`
+отмечает, что порты отличаются друг от друга:
 
 <img src="docs/screens/main_limit.png" width="480">
 
-## Charging
+## Зарядка
 
-**Set the current and the voltage** before you start (both are locked while charging):
+**Задайте ток и напряжение** до старта (во время зарядки оба пункта заблокированы):
 
-| Action | Effect |
+| Действие | Эффект |
 |---|---|
-| **B1** tap | charge current +0.1 A: 0.3 A, 0.4 A ... 1.3 A, then back to 0.3 A |
-| **B2** tap | target voltage: 4.20 V, 4.35 V, 3.80 V storage, 3.85 V storage, then back to 4.20 V |
+| тап **B1** | ток зарядки +0.1 А: 0.3 А, 0.4 А ... 1.3 А, затем снова 0.3 А |
+| тап **B2** | целевое напряжение: 4.20 В, 4.35 В, 3.80 В хранение, 3.85 В хранение, затем снова 4.20 В |
 
-The choice is saved a few seconds after your last tap.
+Выбор сохраняется через несколько секунд после последнего тапа.
 
-| Target | Use |
+| Цель | Назначение |
 |---|---|
-| 4.20 V | a normal full charge |
-| 4.35 V | a full charge for high-voltage (HV) cells only. Never use it on a cell that is not rated for 4.35 V |
-| 3.80 V storage, 3.85 V storage | storage charge: the same as a full charge, but to a lower voltage, for cells you will not use for a while |
+| 4.20 В | обычная полная зарядка |
+| 4.35 В | полная зарядка только для high-voltage (HV) банок. Никогда не используйте на банке без допуска 4.35 В |
+| 3.80 В хранение, 3.85 В хранение | зарядка для хранения: то же, что полная, но до меньшего напряжения — для банок, которые какое-то время не понадобятся |
 
-A cell that is **above** the target is discharged down to it (`BLEED`), whichever target you chose.
-Check the target before you insert a cell that you want to keep full.
+Банка **выше** цели разряжается до неё (`BLEED`) — при любой выбранной цели.
+Проверьте цель, прежде чем вставлять банку, которую хотите сохранить полной.
 
-**Start and stop:** hold **B1** (about 0.35 s). Each port with a cell begins charging, ramping its current up gently. Hold **B1** again to stop.
-A cell inserted after the start is picked up too. A run does not end by itself: when every port says `DONE` the ports stay on guard and top a
-cell up if it sags, so stop the run when you are done.
+**Старт и стоп:** удерживайте **B1** (около 0.35 с). Каждый порт с банкой начинает зарядку,
+плавно поднимая ток. Удержание **B1** снова — остановка. Банку, вставленную после старта, тоже
+подхватят. Цикл не заканчивается сам: когда все порты показывают `DONE`, они остаются на страже
+и доливают просевшую банку, так что остановите цикл, когда закончили.
 
-The charger beeps twice when a port is done. It stops on its own if the input drops too low or something is wrong with the
-supply (see [When something is wrong](#when-something-is-wrong)).
+Зарядка дважды сигналит, когда порт завершил. Она останавливается сама, если вход просел слишком
+низко или с питанием что-то не так (см. [Когда что-то не так](#когда-что-то-не-так)).
 
-## Per-port settings
+## Настройки портов
 
-Every port can charge at its own current, or be left out of the run. **Hold B2** on the main screen. The top row says `PORTS`, and
-port 1 gets a frame.
+Каждый порт может заряжаться своим током или сидеть этот цикл. **Удерживайте B2** на главном
+экране. В верхнем ряду появится `PORTS`, а порт 1 будет обрамлён.
 
-| | Selecting a port | Editing a value |
+| | Выбор порта | Правка значения |
 |---|---|---|
-| **B1** / **B2** | previous / next port | value down / up (hold to repeat) |
-| **OK** | edit this port | confirm |
-| **BACK** | done, saves | cancel, the old value comes back |
-| 10 s without a key | done, saves | cancel, done |
+| **B1** / **B2** | предыдущий / следующий порт | значение вниз / вверх (удержание повторяет) |
+| **OK** | править этот порт | подтвердить |
+| **BACK** | готово, сохраняет | отмена, возвращается старое значение |
+| 10 с без нажатий | готово, сохраняет | отмена, готово |
 
-The value steps through `OFF`, `AUTO`, and 0.3 A to 1.3 A. `AUTO` means the current from the top-left box. The small word under the value
-says which kind it is (`AUTO`, `SET` or `OFF`).
+Значение перебирает `OFF`, `AUTO` и 0.3–1.3 А. `AUTO` — ток из левого верхнего окна. Маленькое
+слово под значением говорит, какой это тип (`AUTO`, `SET` или `OFF`).
 
-| Selecting (port 2 has its own current, port 5 is off) | Editing port 2 (the frame blinks) | While charging |
+| Выбор (у порта 2 свой ток, порт 5 выключен) | Правка порта 2 (рамка мигает) | Во время зарядки |
 |---|---|---|
 | <img src="docs/screens/ports_select.png" width="300"> | <img src="docs/screens/ports_edit.png" width="300"> | <img src="docs/screens/ports_locked.png" width="300"> |
 
-While charging you can look at the values but not change them (`LOCKED`).
+Во время зарядки значения видны, но не меняются (`LOCKED`).
 
-## The menu
+## Меню
 
-**Tap both buttons (OK)** on the main screen to open the menu. It works while charging too, but the voltage and the current are then locked.
+**Тап обеими кнопками (OK)** на главном экране открывает меню. Оно работает и во время зарядки,
+но напряжение и ток тогда заблокированы.
 
 <img src="docs/screens/menu_categories.png" width="480">
 
-There are four categories. The top row shows where you are, the key hint, and the position (`1/4`). The bottom row always shows what
-the two buttons do right now.
+Меню из четырёх категорий. Верхний ряд показывает, где вы, подсказку по клавишам и позицию
+(`1/4`). Нижний ряд всегда показывает, что сейчас делают две кнопки.
 
-| In | B1 | B2 | OK | BACK |
+| Где | B1 | B2 | OK | BACK |
 |---|---|---|---|---|
-| category list | up | down | open the category | close the menu and save |
-| a category | up | down | edit the item | back to the categories |
-| editing an item | value down | value up | keep the value | cancel, the old value comes back |
+| список категорий | вверх | вниз | открыть категорию | закрыть меню и сохранить |
+| внутри категории | вверх | вниз | править пункт | назад к категориям |
+| правка пункта | значение вниз | значение вверх | оставить значение | отмена, возвращается старое |
 
-Lists wrap around. A new value works at once; everything is saved when you close the menu, and only what changed is written.
+Списки зацикливаются. Новое значение работает сразу; всё сохраняется при закрытии меню, и
+записывается только то, что изменилось.
 
-While you edit, the item is marked orange and the bottom row changes to `< -`, `BOTH OK`, `+ >`:
+Во время правки пункт подсвечен оранжевым, а нижний ряд меняется на `< -`, `BOTH OK`, `+ >`:
 
 <img src="docs/screens/menu_edit.png" width="480">
 
-### Settings
+### Настройки
 
-| Category | Item | What it does |
+| Категория | Пункт | Что делает |
 |---|---|---|
-| **CHARGING** | VOLTAGE | the target voltage, as the right button does on the main screen |
-| | CURRENT | the charge current, 0.3 to 1.3 A in 0.1 A steps |
-| **LIMITS** | MAX IN AMPS | a ceiling on the current taken from the input: `OFF`, or 0.5 to 3.0 A in 0.1 A steps, then 0.5 A steps up to 10 A |
-| | MIN IN VOLTS | a floor for the input voltage: `OFF`, or 4.80 to 5.00 V in 0.05 V steps, up to 6.0 V in 0.1 V steps, then 0.5 V steps up to 25 V |
-| | BELOW MIN | what happens when the input falls below that floor: `LIMIT` or `STOP RUN` |
-| | REGULATION | which ports get the available current first: `EQUAL`, `CH1 FIRST` or `HIGH V FIRST` |
-| **PREFERENCES** | SOUND | beeps `ON` or `OFF` |
-| | THEME | the colours: `NEON` (the custom theme of this fork, the default), `CLASSIC`, `CALM`, `AMBER`, `HIGH CONTRAST` |
-| | DISABLE USB POWER | `NO` or `YES`. With `YES` the USB-C input is never switched on: use it when the charger is powered from the XT60 and the USB-C is only a data link to a computer (monitor, web page, flashing). A computer then neither powers the unit nor gets power from it. While it is on, the input voltage in the header is green and reads `USB OFF` for a second every four seconds, so you can see at a glance that the USB-C is isolated. On USB alone the unit shows `INPUT LOW` with `USB POWER OFF, USE XT60` and waits for the XT60; the menu still opens, so the setting can be switched back. Not while charging; takes effect at once, switching back to `NO` waits for the next start |
-| **DIAGNOSTICS** | | the technical pages, see below |
+| **CHARGING** | VOLTAGE | целевое напряжение — то же, что правая кнопка на главном экране |
+| | CURRENT | ток зарядки, 0.3–1.3 А с шагом 0.1 А |
+| **LIMITS** | MAX IN AMPS | потолок тока, потребляемого от входа: `OFF`, или 0.5–3.0 А с шагом 0.1 А, далее с шагом 0.5 А до 10 А |
+| | MIN IN VOLTS | пол для входного напряжения: `OFF`, или 4.80–5.00 В с шагом 0.05 В, до 6.0 В с шагом 0.1 В, далее с шагом 0.5 В до 25 В |
+| | BELOW MIN | что происходит, когда вход падает ниже пола: `LIMIT` или `STOP RUN` |
+| | REGULATION | какие порты первыми получают доступный ток: `EQUAL`, `CH1 FIRST` или `HIGH V FIRST` |
+| **PREFERENCES** | SOUND | сигналы `ON` или `OFF` |
+| | THEME | цвета: `NEON` (собственная тема этого форка, по умолчанию), `CLASSIC`, `CALM`, `AMBER`, `HIGH CONTRAST` |
+| | DISABLE USB POWER | `NO` или `YES`. С `YES` вход USB-C никогда не включается: используйте, когда зарядка питается от XT60, а USB-C — только линия данных к компьютеру (монитор, веб-страница, прошивка). Компьютер тогда не питает устройство и не получает от него питание. Пока настройка включена, входное напряжение в шапке зелёное и раз в четыре секунды секунду показывает `USB OFF` — видно с первого взгляда, что USB-C изолирован. На одном лишь USB-C устройство показывает `INPUT LOW` со строкой `USB POWER OFF, USE XT60` и ждёт XT60; меню по-прежнему открывается, чтобы настройку вернуть. Не во время зарядки; применяется сразу, обратное переключение на `NO` ждёт следующего старта |
+| **DIAGNOSTICS** | | технические страницы, см. ниже |
 
 | CHARGING | LIMITS | PREFERENCES |
 |---|---|---|
 | <img src="docs/screens/menu_charging.png" width="300"> | <img src="docs/screens/menu_limits.png" width="300"> | <img src="docs/screens/menu_preferences.png" width="300"> |
 
-While a run is going, **OK** on VOLTAGE or CURRENT does nothing and the bottom row says why:
+Во время цикла **OK** на VOLTAGE или CURRENT ничего не делает, а нижний ряд объясняет почему:
 
 <img src="docs/screens/menu_locked.png" width="480">
 
-### Diagnostics
+### Диагностика
 
-DIAGNOSTICS opens six pages of raw readings for troubleshooting: power, port voltages, port currents, status, raw ADC values and the limits.
-**B2** is the next page, **B1** the previous one, and **BACK** returns to the menu. You do not need them for normal use.
-The limits page (6) is the one worth knowing: it shows the estimated input current, the power budget and which ports are held (`H`) or waiting (`W`).
+DIAGNOSTICS открывает шесть страниц сырых показаний для разбора проблем: питание, напряжения
+портов, токи портов, статус, сырые значения АЦП и лимиты. **B2** — следующая страница, **B1** —
+предыдущая, **BACK** — назад в меню. Для обычного использования они не нужны.
+Страница лимитов (6) — единственная, что стоит знать: она показывает оценочный входной ток,
+энергетический бюджет и то, какие порты удержаны (`H`) или ждут (`W`).
 
 <img src="docs/screens/diag_limits.png" width="480">
 
-## Running from a weak supply: the limits
+## Слабый источник питания и лимиты
 
-A PC USB port, a small power bank or a battery pack cannot supply as much as a wall adapter. The charger cannot know what its source can
-deliver, so you tell it. Both limits work on one **power budget**, the most the ports may draw together; the smaller of the two rules.
+USB-порт ПК, маленький повербанк или сборка банок не выдадут столько, сколько сетевой адаптер.
+Зарядка не знает возможности своего источника — её нужно сообщить. Оба лимита работают с одним
+**энергетическим бюджетом** — максимумом, что порты могут потребовать вместе; действует меньший
+из двух.
 
-* **MAX IN AMPS** caps the current taken from the input. The charger estimates it from what the ports draw. Use the rating of your supply:
-  for example 0.5 A for a USB 2.0 port.
-* **MIN IN VOLTS** protects a source that sags under load. The default is 4.90 V, just above the point where the charger refuses to run
-  (about 4.6 V). With **BELOW MIN** on `LIMIT` the charger lowers the charge current while the input is below the floor and lets it recover once
-  the input is back, so a weak source steadies itself instead of collapsing. With `STOP RUN` the charger stops the run after one second below
-  the floor and shows `V LIMIT` in the input box.
+* **MAX IN AMPS** ограничивает ток, потребляемый от входа. Зарядка оценивает его по тому, что
+  тянут порты. Используйте допуск вашего источника: например, 0.5 А для порта USB 2.0.
+* **MIN IN VOLTS** защищает источник, который проседает под нагрузкой. По умолчанию 4.90 В —
+  чуть выше точки, где зарядка отказывается работать (около 4.6 В). С **BELOW MIN** на `LIMIT`
+  зарядка снижает ток, пока вход ниже пола, и даёт ему восстановиться — слабый источник
+  стабилизируется вместо обвала. С `STOP RUN` зарядка останавливает цикл через секунду ниже пола
+  и показывает `V LIMIT` в окне входа.
 
   <img src="docs/screens/main_stopped.png" width="320">
 
-* **REGULATION** decides who gets the current when the budget is short:
+* **REGULATION** решает, кто получает ток, когда бюджета не хватает:
 
-| REGULATION | Who gets the current first |
+| REGULATION | Кто первым получает ток |
 |---|---|
-| `EQUAL` | the port with the lowest current, so the currents even out |
-| `CH1 FIRST` | port 1, then port 2 and so on. The highest port number is reduced first, down to nothing (`LIMIT`) |
-| `HIGH V FIRST` | the cell with the highest voltage, so the nearly full cells finish first |
+| `EQUAL` | порт с наименьшим током — токи выравниваются |
+| `CH1 FIRST` | порт 1, затем 2 и так далее. Самый большой номер снижается первым, вплоть до нуля (`LIMIT`) |
+| `HIGH V FIRST` | банка с самым высоким напряжением — почти полные заряжаются первыми |
 
-A port held back by a limit shows `LIMIT` and starts again as soon as there is room. Ports only grow into the budget, never past it, so a newly
-inserted cell cannot draw more before the others have given way.
+Порт, удерживаемый лимитом, показывает `LIMIT` и стартует снова, как только появится место.
+Порты растут только в бюджет, никогда за него — воткнутая новая банка не сможет потребить
+больше, пока остальные не уступят.
 
-### Example: charging from a laptop USB port
+### Пример: зарядка от USB-порта ноутбука
 
-A laptop port gives a few watts and its voltage sags as you load it. The charger throttles itself to keep the input above the floor you
-set in MIN IN VOLTS, so that setting is how you tune it to the source. A lower floor lets the source sag further before the
-charger backs off, so more current flows. Set it too low and the source runs out of what it can give and browns out: the port resets,
-or the laptop switches it off.
+Порт ноутбука отдаёт несколько ватт, и напряжение проседает под нагрузкой. Зарядка душит себя
+сама, удерживая вход выше пола из MIN IN VOLTS, — эта настройка и настраивает её под источник.
+Более низкий пол позволяет источнику просесть глубже, прежде чем зарядка отступит, — значит,
+ток больше. Слишком низкий пол — и источник выдаёт всё, что может, до отключения: порт
+перезагрузится, или ноутбук его отключит.
 
-1. Leave MIN IN VOLTS at its default of **4.90 V** and BELOW MIN on `LIMIT`. This works with most ports.
-2. Put one or two cells in, then **hold B1** to start. Watch the middle box on the main screen: it shows the input voltage under load.
-   Ports that cannot get room show `LIMIT`, and the currents of the others drop. That is the limiter keeping the input at the floor, not a fault.
-3. If the source copes and charging is slower than you need, lower the floor one step, to **4.85 V**. The charger then lets the input sag a bit
-   more before it throttles, so the ports draw more.
-4. If the port drops out, or the laptop disconnects it, the floor is too low for that source. Raise it a step (4.90 V, then 4.95 V, 5.00 V) and try again.
-5. A weak or long-cable source needs a higher floor than a strong one, so the right value can change with the laptop, the port and the cable.
-   You can change MIN IN VOLTS while charging, so you can adjust it during a run.
+1. Оставьте MIN IN VOLTS по умолчанию **4.90 В** и BELOW MIN на `LIMIT`. Это работает с большинством портов.
+2. Поставьте одну-две банки и **удержите B1** для старта. Смотрите на среднее окно главного
+   экрана: оно показывает входное напряжение под нагрузкой. Порты, которым не хватает места,
+   показывают `LIMIT`, а токи остальных снижены. Это лимитер держит вход на полу, не поломка.
+3. Если источник справляется, а зарядка медленнее, чем нужно, опустите пол на шаг, до **4.85 В**.
+   Зарядка даст входу просесть чуть глубже, прежде чем душить, — порты потянут больше.
+4. Если порт отваливается или ноутбук его отключает, пол слишком низок для этого источника.
+   Поднимите на шаг (4.90 В, затем 4.95 В, 5.00 В) и попробуйте снова.
+5. Слабый источник или длинный кабел требуют пола выше, чем сильный, — верное значение зависит
+   от ноутбука, порта и кабеля. MIN IN VOLTS можно менять во время зарядки.
 
-Changes of 0.05 V matter here, so move one step at a time. Below 4.80 V the menu does not go, and under about 4.6 V the charger refuses to run at all.
-MAX IN AMPS is a second way to cap the draw, if you know what your port is rated for. The limits page in DIAGNOSTICS (page 6) shows the estimated
-input current and the budget the charger is working to.
+Здесь важны шаги по 0.05 В — двигайтесь по одному. Ниже 4.80 В меню не опускается, а ниже ~4.6 В
+зарядка вообще отказывается работать. MAX IN AMPS — второй способ ограничить потребление, если
+знаете допуск порта. Страница лимитов в DIAGNOSTICS (6) показывает оценочный входной ток и
+бюджет, по которому зарядка работает.
 
-**From a LiPo pack:** the charger does not detect the pack or its cell count. Set MIN IN VOLTS to the pack's cut-off voltage (about 3.3 V per
-cell: 6.6 V for 2S, 13.2 V for 4S, 19.8 V for 6S) and BELOW MIN to `STOP RUN`, so charging stops before the pack is over-discharged.
-The unit itself stays on and draws a little current: unplug it from the pack when you are done.
+**От LiPo-пачки:** зарядка не определяет пачку и число её банок. Задайте MIN IN VOLTS равным
+отсечке пачки (около 3.3 В на банку: 6.6 В для 2S, 13.2 В для 4S, 19.8 В для 6S) и BELOW MIN на
+`STOP RUN` — зарядка остановится до переразряда пачки. Само устройство остаётся включённым и
+потребляет немного: после завершения отсоедините его от пачки.
 
-## USB data with XT60 power
+## Данные по USB при питании от XT60
 
-The USB-C input has a switch that, once the USB supply has been negotiated, bypasses a diode in the input path. That switch conducts both
-ways: with it on, the voltage on the XT60 reaches the USB-C connector. So a charger powered from a battery or a bench supply on the XT60
-must not have a computer connected to its USB-C unless the switch is kept off.
+Во входе USB-C есть ключ, который после согласования USB-питания шунтирует диод во входном
+пути. Этот ключ проводит в обе стороны: пока он включён, напряжение с XT60 попадает на
+разъём USB-C. Поэтому зарядка, питаемая от батареи или лабораторного блока через XT60, не должна
+иметь подключённый компьютер на USB-C, пока ключ не выключен.
 
-To use the monitor, the web page or flashing while the charger runs from the XT60:
+Чтобы пользоваться монитором, веб-страницей или прошивкой при питании от XT60:
 
-1. Open the menu and set **DISABLE USB POWER** to `YES` (not while charging).
-2. Check the input voltage in the header: it is **green**, and reads `USB OFF` for a second every four seconds. This is the sign that the
-   switch is off and cannot be turned on, so it is safe to connect the computer.
-3. Connect the USB-C cable. The computer neither powers the unit nor gets power from it; only data passes.
+1. Откройте меню и поставьте **DISABLE USB POWER** в `YES` (не во время зарядки).
+2. Проверьте входное напряжение в шапке: оно **зелёное** и раз в четыре секунды секунду
+   показывает `USB OFF`. Это знак, что ключ выключен и включиться не может — подключать
+   компьютер безопасно.
+3. Подключите кабель USB-C. Компьютер не питает устройство и не получает от него питание;
+   проходят только данные.
 
-With the setting on, the switch stays off after every start and cannot be turned on from the menu, the PC link or the web page. Powered from
-USB alone the unit shows the amber `INPUT LOW` screen with `USB POWER OFF, USE XT60` and waits for the XT60; the menu still opens to
-switch the setting back. Set it back to `NO` to charge from a USB-C supply again.
+С включённой настройкой ключ остаётся выключенным после каждого старта и не включается ни из
+меню, ни по линке с ПК, ни из веб-страницы. При питании только от USB-C устройство показывает
+янтарный экран `INPUT LOW` со строкой `USB POWER OFF, USE XT60` и ждёт XT60; меню по-прежнему
+открывается, чтобы вернуть настройку. Верните `NO`, чтобы снова заряжаться от USB-C.
 
-## Themes
+## Темы
 
-The theme changes colours only, never behaviour, and applies at once. In every theme the same colours mean the same kind of thing
-(red/orange for charging and warnings, green for good, blue for bleed). A full cell is tinted in every theme, so it shows from
-across the room (green; in `AMBER` a brighter amber).
+Тема меняет только цвета, не поведение, и применяется сразу. В каждой теме одни цвета означают
+одно и то же (красный/оранжевый — зарядка и предупреждения, зелёный — хорошо, синий — разряд).
+Полная банка подсвечена в каждой теме — видно через всю комнату (зелёным; в `AMBER` — ярким
+янтарным).
 
 | CLASSIC | CALM |
 |---|---|
 | <img src="docs/screens/main_charging.png" width="360"> | <img src="docs/screens/main_calm.png" width="360"> |
 | **AMBER** | **HIGH CONTRAST** |
 | <img src="docs/screens/main_amber.png" width="360"> | <img src="docs/screens/main_contrast.png" width="360"> |
-| **NEON** (this fork's default) | |
+| **NEON** (по умолчанию в этом форке) | |
 | <img src="docs/screens/main_neon.png" width="360"> | |
 
-`CLASSIC` is the original look, `CALM` colours only what carries meaning, `AMBER` is one hue on black with red for trouble, and
-`HIGH CONTRAST` uses pure colours. `NEON` is this fork's own theme: a near-black background with cyan, green and magenta accents;
-it is the default on a unit with nothing saved and its palette lives at the end of `src/theme.c` for tweaking.
+`CLASSIC` — оригинальный вид, `CALM` красит только то, что несёт смысл, `AMBER` — один оттенок
+на чёрном с красным для проблем, а `HIGH CONTRAST` — чистые цвета. `NEON` — собственная тема
+этого форка: почти чёрный фон с циановыми, зелёными и маджентовыми акцентами; она включена по
+умолчанию на устройстве с чистой памятью, а её палитра лежит в конце `src/theme.c` для
+подстройки.
 
-## Sounds
+## Звуки
 
-| Sound | When |
+| Звук | Когда |
 |---|---|
-| two short bursts | the unit has started |
-| one short beep | a button press was accepted |
-| two beeps | a port is done |
-| two long beeps | an error: a port fault, a stop by MIN IN VOLTS, or a locked item that you tried to change |
-| a repeating triple beep | the output rail is out of regulation (`RAIL!`): charging has stopped |
+| два коротких тона | устройство запустилось |
+| один короткий сигнал | нажатие кнопки принято |
+| два сигнала | порт завершил |
+| два длинных сигнала | ошибка: ошибка порта, остановка по MIN IN VOLTS или попытка изменить заблокированный пункт |
+| повторяющийся тройной сигнал | выходная шина потеряла регулирование (`RAIL!`): зарядка остановлена |
 
-PREFERENCES, SOUND `OFF` mutes all of them.
+PREFERENCES, SOUND `OFF` отключает все сигналы.
 
-## Default settings
+## Настройки по умолчанию
 
-A unit with nothing saved starts with these values:
+Устройство с чистой памятью стартует с этими значениями:
 
-| Setting | Default |
+| Настройка | По умолчанию |
 |---|---|
-| VOLTAGE | 4.20 V |
-| CURRENT | 0.3 A |
+| VOLTAGE | 4.20 В |
+| CURRENT | 0.3 А |
 | MAX IN AMPS | OFF |
-| MIN IN VOLTS | 4.90 V |
+| MIN IN VOLTS | 4.90 В |
 | BELOW MIN | LIMIT |
 | REGULATION | CH1 FIRST |
 | SOUND | ON |
 | THEME | NEON |
 | DISABLE USB POWER | NO |
-| every port | AUTO |
+| каждый порт | AUTO |
 
-## When something is wrong
+## Когда что-то не так
 
-**A full-screen message replaces the main screen.** An **amber** title means the unit is waiting: nothing is charged, and the message goes away
-by itself when the condition clears (both buttons still open the menu, for example to change DISABLE USB POWER). A **red** title means a
-fault: everything stays off until the power is cycled (the USB link keeps working, so the unit can still be read and flashed).
+**Полноэкранное сообщение заменяет главный экран.** **Янтарный** заголовок — устройство ждёт:
+ничего не заряжается, и сообщение уходит само, когда условие проходит (обе кнопки по-прежнему
+открывают меню, например чтобы поменять DISABLE USB POWER). **Красный** заголовок — неисправность:
+всё выключено до снятия питания (USB-линк работает — устройство можно читать и прошивать).
 
-| You see | Meaning | What to do |
+| Что видите | Значение | Что делать |
 |---|---|---|
-| amber `INPUT LOW` | the input is below about 4.6 V, at start or during a run (a run is stopped). With DISABLE USB POWER on the second line says `USB POWER OFF, USE XT60` | connect or strengthen the supply, or use a lower current |
-| amber `VCC LOW` | the unit's own supply voltage is 4.4 V or less | try another supply or cable |
-| amber `RAIL OUT OF RANGE`, with repeating beeps | the output rail is out of regulation for a while | check the supply; a run resumes by itself |
-| amber `RAIL TEST` | the rail self-test did not pass yet and is tried again | wait; after 3 tries it becomes `RAIL TEST FAIL` |
-| red `VCC HIGH` | the unit's own supply is over 5.0 V | power off, use a supply of at most the rated voltage |
-| red `RAIL OVERVOLTAGE` | the output rail was beyond what can be measured | power off; see `HARDWARE.md` if it repeats |
-| red `NO RAIL` | the rail has not come up although the input is fine | power off, check the unit; see `HARDWARE.md` |
-| red `RAIL TEST FAIL` | the rail could not be regulated to the test levels (the two voltages shown are what it reached at the 3.80 V and 4.35 V levels) | power off and try again; see `HARDWARE.md` if it repeats |
-| `V LIMIT` in the input box | the input fell below MIN IN VOLTS with BELOW MIN on `STOP RUN` | as above, or set BELOW MIN to `LIMIT` |
-| a port shows `ERR` | over-voltage or over-current on that port | remove the cell, check it, or stop the run |
-| a port stays at `0.00V` | no cell, or a cell below 1.00 V, which is not charged | check the contacts and the cell |
-| a port shows `LIMIT` | an input limit holds it | wait for room, or raise MAX IN AMPS, or use a stronger supply |
-| a port shows `BLEED` | the cell is above the target voltage and is being discharged | wait, or choose a higher target |
-| menu item says `LOCKED WHILE CHARGING` | voltage and current cannot change during a run | stop the run first |
+| янтарный `INPUT LOW` | вход ниже ~4.6 В при старте или во время цикла (цикл остановлен). С включённым DISABLE USB POWER вторая строка — `USB POWER OFF, USE XT60` | подключите или усильте источник, либо уменьшите ток |
+| янтарный `VCC LOW` | собственное питание устройства 4.4 В или ниже | попробуйте другой источник или кабель |
+| янтарный `RAIL OUT OF RANGE` с повторяющимися сигналами | выходная шина некоторое время вне регулирования | проверьте питание; цикл возобновится сам |
+| янтарный `RAIL TEST` | самотест шины ещё не пройден, попытка повторяется | подождите; после 3 попыток станет `RAIL TEST FAIL` |
+| красный `VCC HIGH` | собственное питание устройства выше 5.0 В | выключите, используйте источник не выше номинала |
+| красный `RAIL OVERVOLTAGE` | выходная шина была выше измеримого | выключите; если повторяется, см. `HARDWARE.md` |
+| красный `NO RAIL` | шина не поднялась, хотя вход в порядке | выключите, проверьте устройство; см. `HARDWARE.md` |
+| красный `RAIL TEST FAIL` | шину не удалось отрегулировать на тестовые уровни (два показанных напряжения — что вышло на уровнях 3.80 В и 4.35 В) | выключите и попробуйте снова; если повторяется, см. `HARDWARE.md` |
+| `V LIMIT` в окне входа | вход упал ниже MIN IN VOLTS при BELOW MIN на `STOP RUN` | как выше, либо поставьте BELOW MIN на `LIMIT` |
+| порт показывает `ERR` | перенапряжение или сверхток на порту | выньте банку, проверьте её или остановите цикл |
+| порт стоит на `0.00V` | банки нет, либо она ниже 1.00 В — такие не заряжаются | проверьте контакты и банку |
+| порт показывает `LIMIT` | его держит лимит входа | дождитесь места, или поднимите MAX IN AMPS, или используйте более сильный источник |
+| порт показывает `BLEED` | банка выше целевого напряжения и разряжается | подождите или выберите более высокую цель |
+| пункт меню говорит `LOCKED WHILE CHARGING` | напряжение и ток нельзя менять во время цикла | сначала остановите цикл |
 
-For monitoring from a computer, the web tool and flashing, see `README.md` and `USB.md`.
+Мониторинг с компьютера, веб-инструмент и прошивка — см. `README.md` и `USB.md`.

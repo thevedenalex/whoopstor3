@@ -1,72 +1,90 @@
-# WhoopStor V3 hardware notes
+# Заметки по железу WhoopStor V3
 
-What the firmware assumes about the board. **V** = checked on the hardware or by measurement, **I** = inferred from behaviour (probably right,
-not measured directly). `src/board.h` is the single source of truth for pins.
+Что прошивка предполагает о плате. **V** — проверено на железе или измерением, **I** — выведено
+из поведения (вероятно верно, напрямую не измерено). `src/board.h` — единый источник истины по
+пинам.
 
-## Overview
+## Обзор
 
-* MCU STC8H8K64U (8051 core, 64 KB flash, 8 KB XRAM), internal RC trimmed to about 40 MHz (V).
-* Six charge ports. Each has a current-control PWM output, a switch pin and its own voltage and current sense. One common rail
-  feeds all ports; a PWM on P3.3 regulates the rail to a setpoint just above the cell target (higher duty = lower rail) (V).
-* One buck stage is visible on the board (I). The input takes roughly 5 V up to about 20 V (a 19.7 V supply has been seen).
-* 160x80 ST7735S colour LCD on bit-banged SPI, two buttons, a buzzer, a fan output and a USB device port (used for ISP and for the monitor).
+* МК STC8H8K64U (ядро 8051, флеш 64 КБ, XRAM 8 КБ), внутренний RC, подогнан до ~40 МГц (V).
+* Шесть портов зарядки. У каждого — выход PWM управления током, пин ключа и собственные измерения
+  напряжения и тока. Все порты питаются от общей шины; PWM на P3.3 регулирует шину до уставки
+  чуть выше цели по банке (большее заполнение = ниже шина) (V).
+* На плате виден один понижающий каскад (I). Вход принимает примерно от 5 В до ~20 В (встречался
+  блок на 19.7 В).
+* Цветной LCD ST7735S 160x80 на по-битовом SPI, две кнопки, зуммер, выход вентилятора и USB-порт
+  устройства (используется для ISP и монитора).
 
-## Pins
+## Пины
 
-| Function | Pin |
+| Функция | Пин |
 |---|---|
-| Port 1..6 switch | P4.5, P2.7, P2.5, P4.2, P4.3, P4.4 |
-| Port 1..6 current PWM | PWMA/PWMB channels, see `PORT_CCR_INIT` in `board.h` (100 kHz, period 400) |
-| Rail PWM | P3.3 (PWM7) |
-| Main power enable / global charge enable | P4.7 / P5.2 |
-| Input profile enable / input strap | P5.3 / P3.4 (I) |
-| Button 1 / button 2 | P3.2 (INT0) / P3.6 (INT2) |
-| Buzzer tone / fan-and-alarm level | P4.6 / P0.7 |
+| Ключ порта 1..6 | P4.5, P2.7, P2.5, P4.2, P4.3, P4.4 |
+| PWM тока порта 1..6 | каналы PWMA/PWMB, см. `PORT_CCR_INIT` в `board.h` (100 кГц, период 400) |
+| PWM шины | P3.3 (PWM7) |
+| Разрешение основного питания / глобальное разрешение зарядки | P4.7 / P5.2 |
+| Разрешение профиля входа / входная перемычка | P5.3 / P3.4 (I) |
+| Кнопка 1 / кнопка 2 | P3.2 (INT0) / P3.6 (INT2) |
+| Зуммер / вентилятор и уровень аварии | P4.6 / P0.7 |
 | LCD | SDA P3.5, SCL P3.7, CS P4.1, DC P5.1, RST P5.0 |
 
-Switch pin (V): **high** adds the bleed load, **low** removes it. It does not disconnect the charge path: with the PWM running, a high
-switch pin only lowers the net current into the cell. `P2` carries power-path switches, which is why the firmware avoids initialised XRAM and the medium memory model (see the README).
+Пин ключа (V): **высокий** подключает разрядную нагрузку, **низкий** — отключает. Он не
+разрывает зарядный путь: при работающем PWM высокий пин ключа лишь уменьшает итоговый ток в
+банку. `P2` несёт ключи силового пути — поэтому прошивка избегает инициализированных XRAM-
+переменных и средней (medium) модели памяти (см. README).
 
-## ADC
+## АЦП
 
-| Channel | Signal | Scale |
+| Канал | Сигнал | Масштаб |
 |---|---|---|
-| 1..6 | port voltage | 1 count = 4.5 V / 4096 = 1.0986 mV (V: mode targets land exactly on 4.20 / 4.35 / 3.80 / 3.85 V) |
-| 12, 14, 13, 9, 10, 11 | port current (ports 1..6) | 1 count = 1/68.25 A = 14.65 mA (V) |
-| 7 | input voltage | about 6.6 mV per count, ~26.9 V full scale (I, needs a sweep) |
-| 8 | common rail | same scale as the port voltages |
-| 15 | internal 1.19 V bandgap | gives VCC |
-| 0 | probably a board thermistor (I) | the fan is switched on below 1300 and off above 1451 |
+| 1..6 | напряжение порта | 1 отсчёт = 4.5 В / 4096 = 1.0986 мВ (V: уставки режимов точно попадают в 4.20 / 4.35 / 3.80 / 3.85 В) |
+| 12, 14, 13, 9, 10, 11 | ток порта (порты 1..6) | 1 отсчёт = 1/68.25 А = 14.65 мА (V) |
+| 7 | входное напряжение | около 6.6 мВ на отсчёт, ~26.9 В полная шкала (I, нужен прогон) |
+| 8 | общая шина | та же шкала, что у напряжений портов |
+| 15 | внутренний bandgap 1.19 В | даёт VCC |
+| 0 | вероятно термистор платы (I) | вентилятор включается ниже 1300 и выключается выше 1451 |
 
-Port current is read directly across a pair of 0.15 ohm resistors in parallel, 75 mohm per port (V). The scale (1 A = 75 mV =
-68.25 counts) means there is no amplifier, so the resistor is on the low side, between the cell's negative terminal and ground (I).
+Ток порта читается напрямую с пары параллельных резисторов 0.15 ом — 75 мОм на порт (V). Масштаб
+(1 А = 75 мВ = 68.25 отсчёта) означает, что усилителя нет, поэтому резистор стоит в минусе, между
+минусовым выводом банки и землёй (I).
 
-Each port has a bleed load: an 18 ohm resistor from the cell's positive terminal through a transistor (the switch pin) to ground (V).
-At 4.15 V that is about 0.23 A and 1 W. The bleed current returns to the cell through the sense resistor in the opposite direction, so the
-sensed value is the **net** current into the cell (charge minus bleed): with the PWM off and the bleed on, the pin sits about
--17 mV below ground, which the ADC reads as 0. With both on, the reading drops by up to the bleed current and clamps at 0 when the
-charge current is lower. The firmware therefore cannot measure a bleed current; the displayed bleed value is an estimate from the voltage.
+У каждого порта есть разрядная нагрузка: резистор 18 ом с плюса банки через транзистор (пин
+ключа) на землю (V). При 4.15 В это около 0.23 А и 1 Вт. Ток разряда возвращается в банку через
+измерительный резистор в обратную сторону, поэтому измеряется **итоговый** ток в банку (заряд
+минус разряд): при выключенном PWM и включенном разряде пин сидит примерно на -17 мВ относительно
+земли, что АЦП читает как 0. При включённом обоих показание падает вплоть до тока разряда и
+упирается в 0, когда ток зарядки меньше. Поэтому прошивка не может измерить ток разряда;
+показанное значение разряда — оценка по напряжению.
 
-## Behaviour worth knowing
+## Поведение, которое стоит знать
 
-* Rail PWM gain is about 1 mA per duty count at the port; the soft ramp of 1 count per 100 control passes takes minutes to reach 0.3 A.
-* The ADC reads high when VCC sags (the reference is VCC); the firmware watches the bandgap and treats a VCC of 4.4 V or less as an undervoltage (nothing is charged; the rail over-voltage check is off then, as the ADC is full at VCC).
-* A weak input (PC USB port) sags under load: use MAX IN AMPS and MIN IN VOLTS in the menu.
-* The input profile pin (P5.3) is a bypass around a diode in the USB-C input path, set at boot when the strap P3.4 reads low (V: with it off
-  the input of a USB-powered unit sits about 0.6 V lower, 5.15 to 4.53 V, and VCC about 0.24 V lower, 4.55 to 4.31 V; the drop is a diode's,
-  with load too). It also conducts backwards (V): with it on, a supply on the XT60 is fed into the USB-C connector. Not known: what the
-  strap is wired to. The menu setting DISABLE USB POWER keeps the pin off: `hal_profile` in `hal.c` is the only place that drives it, and
-  it never sets it while the setting is on.
-* The global charge enable (P5.2) raises the voltage of an empty port by about 0.3 V (V); read port voltages with it on only when a cell is present.
-* Input current is **estimated** (rail voltage x sum of port currents / (90 % x input voltage)); the 90 % converter efficiency is a guess.
+* Коэффициент усиления PWM шины — около 1 мА на отсчёт заполнения на порту; мягкий разгон
+  1 отсчёт за 100 тактов управления достигает 0.3 А за минуты.
+* АЦП завышает показания, когда проседает VCC (опорой служит VCC); прошивка следит за bandgap и
+  считает VCC 4.4 В и ниже пониженным питанием (ничего не заряжается; проверка перенапряжения
+  шины тогда выключена, так как АЦП заполнен при VCC).
+* Слабый вход (USB-порт ПК) проседает под нагрузкой: используйте MAX IN AMPS и MIN IN VOLTS в меню.
+* Пин профиля входа (P5.3) — шунт вокруг диода во входном пути USB-C, ставится при загрузке, когда
+  перемычка P3.4 читается низкой (V: при выключенном ключе вход зарядки с USB-питанием сидит
+  примерно на 0.6 В ниже, 5.15–4.53 В, а VCC примерно на 0.24 В ниже, 4.55–4.31 В; падение —
+  диодное, и под нагрузкой тоже). Он также проводит в обратную сторону (V): когда он включён,
+  источник на XT60 попадает на разъём USB-C. Неизвестно, к чёму подключена перемычка. Настройка
+  меню DISABLE USB POWER держит пин выключенным: `hal_profile` в `hal.c` — единственное место,
+  которое им управляет, и при включённой настройке он его не поднимает.
+* Глобальное разрешение зарядки (P5.2) поднимает напряжение пустого порта примерно на 0.3 В (V);
+  читайте напряжения портов с включённым ключом только при установленной банке.
+* Входной ток **оценивается** (напряжение шины × сумма токов портов / (90 % × входное
+  напряжение)); КПД преобразователя 90 % — предположение.
 
-## Settings storage
+## Хранение настроек
 
-Settings use the chip's IAP (EEPROM area of the flash): the first 512-byte sector (offset 0), a layout byte followed by the
-fields of `cfg_t` (`src/cfg.h`). A page without the current layout byte loads the defaults.
-The area size is chosen when a unit is flashed and some units have only 2 KB, so nothing is placed beyond the first sector.
+Настройки используют IAP чипа (область EEPROM флеша): первый сектор 512 байт (смещение 0), байт
+раскладки, за которым идут поля `cfg_t` (`src/cfg.h`). Страница с устаревшим байтом раскладки
+загружает настройки по умолчанию. Размер области выбирается при прошивке, и на некоторых
+устройствах он всего 2 КБ, поэтому за первый сектор ничего не выходит.
 
-## Flashing
+## Прошивка
 
-The STC8H USB loader enumerates as `34bf:1001` when the chip is reset with the ISP button held (or via `fwmon.py isp` from OpenWS3).
-The loader accepts plain (unencrypted) images; `tools/isp.py` implements the frames it needs.
+USB-загрузчик STC8H определяется как `34bf:1001`, когда чип сброшен с зажатой ISP-кнопкой (или
+через `fwmon.py isp` из OpenWS3). Загрузчик принимает обычные (нешифрованные) образы;
+`tools/isp.py` реализует нужные ему кадры.
