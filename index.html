@@ -1,0 +1,941 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OpenWS3 — панель зарядки WhoopStor V3</title>
+<!--
+  OpenWS3 в браузере: монитор и панель управления зарядкой (порты, старт / стоп, ток и напряжение зарядки),
+  обновлятор прошивки, а в расширенном виде — лимитер, журнал событий и режим разработчика с ручным
+  управлением каждым выходом.
+  Откройте файл в Chrome или Edge (WebHID); сервер и установка не нужны. В Windows и macOS драйвер не нужен;
+  в Linux нужен доступ на чтение/запись к /dev/hidraw* (правило udev показано на странице).  Протокол: USB.md
+  (команды, страницы телеметрии 1–3).  Обновлятор говорит с USB-загрузчиком чипа (те же кадры, что и tools/isp.py).
+  `make` встраивает build/fw.bin в build/openws3.html: см. tools/bundle.py.
+-->
+<style>
+:root {
+  --bg: #f4f5f7; --card: #ffffff; --line: #dde0e6; --text: #1c2026; --dim: #6a717d;
+  --accent: #2563eb; --good: #15803d; --warn: #b45309; --bad: #c62828; --bad-bg: #fde8e8; --warn-bg: #fdf3e1;
+  --track: #e3e6eb; --spark: #2563eb;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #111317; --card: #1a1d23; --line: #2b2f37; --text: #e6e8ec; --dim: #8b929e;
+    --accent: #5b8def; --good: #4ade80; --warn: #fbbf24; --bad: #f87171; --bad-bg: #3a1c1c; --warn-bg: #3a2f17;
+    --track: #2b2f37; --spark: #5b8def;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #111317; --card: #1a1d23; --line: #2b2f37; --text: #e6e8ec; --dim: #8b929e;
+  --accent: #5b8def; --good: #4ade80; --warn: #fbbf24; --bad: #f87171; --bad-bg: #3a1c1c; --warn-bg: #3a2f17;
+  --track: #2b2f37; --spark: #5b8def;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; }
+.num, input[type=number] { font-variant-numeric: tabular-nums; font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; }
+header { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 12px 16px; border-bottom: 1px solid var(--line); background: var(--card); position: sticky; top: 0; z-index: 2; }
+header h1 { font-size: 16px; margin: 0 12px 0 0; }
+header a.guide { color: var(--dim); text-decoration: none; padding: 6px 4px; }
+header a.guide:hover { color: var(--accent); text-decoration: underline; }
+#conn { color: var(--dim); margin-right: auto; }
+button { font: inherit; padding: 6px 12px; border-radius: 6px; border: 1px solid var(--line); background: var(--card); color: var(--text); cursor: pointer; }
+button:hover:not(:disabled) { border-color: var(--accent); }
+button:disabled { opacity: .45; cursor: default; }
+button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+button.danger { background: var(--bad); border-color: var(--bad); color: #fff; font-weight: 600; }
+main { max-width: 1180px; margin: 0 auto; padding: 16px; display: grid; gap: 16px; }
+#banner { display: none; padding: 10px 14px; border-radius: 8px; border: 1px solid var(--warn); background: var(--warn-bg); }
+#banner.bad { border-color: var(--bad); background: var(--bad-bg); }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 14px; }
+.card h2 { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--dim); margin: 0 0 10px; }
+.row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.kv { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px 16px; }
+.kv div span { display: block; color: var(--dim); font-size: 12px; }
+.kv div b { font-size: 18px; font-weight: 600; }
+.kv div small { color: var(--dim); margin-left: 4px; }
+.ports { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 12px; }
+.port { border: 1px solid var(--line); border-radius: 10px; padding: 12px; background: var(--card); }
+.port.cut { border-color: var(--bad); background: var(--bad-bg); }
+.port .top { display: flex; align-items: baseline; gap: 12px; }
+.port .id { font-weight: 700; font-size: 15px; width: 26px; }
+.port .v { font-size: 22px; font-weight: 600; }
+.port .i { font-size: 16px; }
+.port .meta { color: var(--dim); font-size: 12px; margin-left: auto; text-align: right; }
+.badge { display: inline-block; padding: 1px 6px; border-radius: 4px; font-size: 11px; font-weight: 600; background: var(--bad); color: #fff; }
+canvas { width: 100%; height: 34px; display: block; margin: 6px 0; }
+.ctl { display: flex; align-items: center; gap: 8px; margin-top: 6px; }
+.ctl label { color: var(--dim); font-size: 12px; min-width: 44px; }
+input[type=range] { flex: 1; min-width: 0; accent-color: var(--accent); }
+input[type=number] { width: 72px; padding: 4px 6px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--text); }
+.toggle { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; user-select: none; }
+.toggle input { width: 16px; height: 16px; accent-color: var(--accent); }
+.applied { color: var(--dim); font-size: 12px; }
+.applied.on { color: var(--good); }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
+.seg button { border: 0; border-radius: 0; }
+.seg button.on { background: var(--accent); color: #fff; }
+.toggles { display: flex; flex-wrap: wrap; gap: 18px; }
+.hint { color: var(--dim); font-size: 12px; margin-top: 8px; }
+.locked main .devonly { opacity: .55; pointer-events: none; }
+body:not(.mode-dev) .devonly, body.mode-dev .mononly { display: none !important; }
+body:not(.adv) .adv, body:not(.has-fw) .fwonly, body:not(.has-dev) .fwcard, body.has-dev .welcome { display: none !important; }
+.welcome p { margin: 0 0 10px; }
+.notice { border-color: var(--warn); background: var(--warn-bg); }
+.notice h2 { color: var(--text); }
+.notice p { margin: 0 0 8px; }
+.notice ul { margin: 0; padding-left: 20px; }
+.notice li { margin: 3px 0; }
+.notice a { color: var(--accent); }
+.check { margin: 0 0 12px; padding: 10px 12px; border: 1px solid var(--warn); border-radius: 8px; background: var(--warn-bg); }
+.check p { margin: 0 0 6px; }
+.check p:last-child { margin: 0; }
+.welcome details { margin-top: 10px; color: var(--dim); }
+.welcome .actions { margin-top: 0; }
+ol.steps { margin: 0 0 10px; padding-left: 22px; }
+ol.steps li { margin: 4px 0; }
+pre { margin: 8px 0 0; padding: 8px 10px; background: var(--bg); border: 1px solid var(--line); border-radius: 6px; overflow-x: auto; font-size: 12px; }
+select { font: inherit; padding: 4px 6px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--text); }
+select:disabled { opacity: .45; }
+.card summary { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--dim); cursor: pointer; }
+.card details[open] > summary { margin-bottom: 10px; }
+.card h3 { font-size: 13px; margin: 14px 0 8px; }
+.form { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 12px 16px; }
+.form label { display: block; color: var(--dim); font-size: 12px; margin-bottom: 3px; }
+.form select { width: 100%; padding: 6px 8px; }
+.actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; margin-top: 14px; }
+.actions label { color: var(--dim); font-size: 12px; margin-right: 6px; }
+.big { font-size: 22px; font-weight: 600; }
+progress { width: 100%; height: 10px; margin-top: 10px; accent-color: var(--accent); }
+#fwMsg { margin-top: 8px; }
+#fwMsg.bad { color: var(--bad); }
+.st { display: inline-block; padding: 1px 7px; border-radius: 4px; font-size: 11px; font-weight: 700; letter-spacing: .03em; border: 1px solid currentColor; color: var(--dim); }
+.st.s2 { color: var(--accent); } .st.s4 { color: var(--good); } .st.s6 { color: var(--bad); } .st.s1, .st.s3, .st.s7 { color: var(--warn); } .st.s5 { color: var(--accent); }
+.tag { display: inline-block; margin-left: 8px; padding: 1px 7px; border-radius: 4px; font-size: 11px; font-weight: 700; font-style: normal; vertical-align: middle; border: 1px solid currentColor; color: var(--dim); }
+.tag.upd { color: var(--accent); } .tag.ok { color: var(--good); }
+.kv.wide { grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); }
+.kv.wide small { display: block; margin: 2px 0 0; }
+.kv.wide .tag { margin: 4px 0 0; }
+.chip { padding: 3px 10px; border-radius: 999px; background: var(--accent); color: #fff; font-size: 12px; font-weight: 700; text-decoration: none; }
+.update { border: 2px solid var(--accent); }
+.update h2 { color: var(--accent); }
+.update p { margin: 0 0 4px; }
+dialog { width: min(500px, 92vw); border: 2px solid var(--accent); border-radius: 12px; padding: 18px 20px; background: var(--card); color: var(--text); }
+dialog::backdrop { background: rgba(0, 0, 0, .55); }
+dialog h2 { margin: 0 0 10px; font-size: 18px; }
+dialog p { margin: 0 0 8px; }
+dialog .actions { justify-content: flex-end; }
+.fwcard { scroll-margin-top: 70px; }
+.lim { color: var(--dim); font-size: 12px; }
+#log { list-style: none; margin: 0; padding: 0; max-height: 240px; overflow-y: auto; font-size: 13px; }
+#log li { padding: 3px 0; border-bottom: 1px solid var(--line); }
+#log li .num { color: var(--dim); margin-right: 10px; }
+@media (max-width: 720px) { .row2 { grid-template-columns: 1fr; } .ports { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>OpenWS3</h1>
+  <span id="conn">не подключено</span>
+  <a id="updChip" class="chip" href="#fwcard" hidden>Доступно обновление</a>
+  <a class="guide" href="https://github.com/thevedenalex/openws3/blob/main/GUIDE.md" target="_blank" rel="noopener">Руководство</a>
+  <button id="bConnect" class="primary">Подключить</button>
+  <span class="seg" id="view"><button id="bSimple">Простой</button><button id="bAdv">Расширенный</button></span>
+  <button id="bEnter" class="adv fwonly mononly" disabled>Режим разработчика</button>
+  <button id="bLeave" class="devonly" disabled>Выйти из режима разработчика</button>
+  <button id="bBeep" class="devonly" disabled>Сигнал</button>
+  <button id="bOff" class="devonly danger" disabled title="Esc">ВСЁ ВЫКЛ</button>
+</header>
+<div id="banner"></div>
+<dialog id="updDlg">
+  <h2>Зарядке нужно обновление</h2>
+  <p id="dlgText"></p>
+  <p>Обновления исправляют проблемы и добавляют функции, а настройки и инструменты этой страницы
+    рассчитаны на новейшую прошивку. Кнопка не нужна: держите кабель подключённым, пока зарядка
+    не перезагрузится.</p>
+  <div class="actions">
+    <button id="dlgSkip">Не сейчас</button>
+    <button id="dlgStart" hidden>Начать зарядку всё равно</button>
+    <button id="dlgGo" class="primary" autofocus>Обновить</button>
+  </div>
+</dialog>
+<main>
+  <section class="card update" id="updCard" hidden>
+    <h2>Доступно обновление прошивки</h2>
+    <p id="updText"></p>
+    <div class="actions"><button id="bUpdate" class="primary">Обновить</button></div>
+  </section>
+  <section class="card notice">
+    <h2>Экспериментальная бета-прошивка</h2>
+    <p>OpenWS3 — молодое ПО, испытания продолжаются: она ещё не повидала все банки, блоки питания
+      и нагрузки. Вы заряжаете ею литиевые аккумуляторы на свой страх и риск.</p>
+    <ul>
+      <li><b>Следите за зарядкой</b> всё время. Никогда не оставляйте её без присмотра и на ночь.</li>
+      <li>Заряжайте только банки в хорошем состоянии и выбирайте целевое напряжение для своей банки: 4.35 В — только для high-voltage (HV).</li>
+      <li>Прошивка сделана <b>только для WhoopStor V3</b>. Как пользоваться — в <a href="https://github.com/thevedenalex/openws3/blob/main/GUIDE.md" target="_blank" rel="noopener">руководстве</a>.</li>
+    </ul>
+  </section>
+  <section class="card welcome">
+    <h2>Уже установлена OpenWS3?</h2>
+    <p>Подключите зарядку по USB-C, нажмите <b>«Подключить»</b> и выберите <i>OpenWS3</i> в списке.</p>
+    <p id="noHid" class="badge" hidden>Этот браузер не умеет работать с USB: используйте Chrome, Edge или другой браузер на Chromium.</p>
+  </section>
+  <section class="card welcome">
+    <h2>Установить OpenWS3 на зарядку</h2>
+    <p id="newest" hidden></p>
+    <div class="check">
+      <p><b>Перед установкой убедитесь, что это зарядка WhoopStor V3</b> (шесть портов, цветной экран
+        160 x 80, две кнопки, USB-C). OpenWS3 написана именно под эту плату. На другой зарядке или
+        другой ревизии железа она может неправильно управлять силовой частью.
+        Если не уверены — не устанавливайте.</p>
+      <p>Установка заменяет текущую прошивку зарядки, и эта страница не хранит её копию. Заводскую
+        прошивку позже можно вернуть через пакет обновления производителя. Сначала выньте все банки
+        из зарядки.</p>
+    </div>
+    <p>Нужны только кабель USB-C и эта страница.</p>
+    <ol class="steps">
+      <li>Отсоедините кабель USB-C от зарядки.</li>
+      <li>Нажмите и <b>удерживайте левую кнопку</b> (старт / стоп / установка тока).</li>
+      <li>Не отпуская её, подключите кабель USB-C. Экран останется тёмным; кнопку можно отпустить.</li>
+      <li>Нажмите кнопку ниже и выберите новое устройство в списке.</li>
+    </ol>
+    <div class="actions"><button id="bInstall" class="primary">Выбрать зарядку</button></div>
+    <p class="hint">Ничего не меняется, пока вы не подтвердите на следующем экране. Если список пуст,
+      повторите шаги 1–3 (держите кнопку до подключения и используйте кабель с данными).</p>
+    <details>
+      <summary>Linux: устройства нет в списке?</summary>
+      <p>Браузеру нужен доступ к устройству. Один раз от root, затем переподключите зарядку:</p>
+      <pre>echo 'SUBSYSTEM=="hidraw", ATTRS{idVendor}=="34bf", TAG+="uaccess"' | sudo tee /etc/udev/rules.d/99-openws3.rules
+sudo udevadm control --reload-rules</pre>
+    </details>
+  </section>
+  <section class="card fwonly mononly">
+    <h2>Зарядка</h2>
+    <div class="kv" id="sum"></div>
+    <div class="actions">
+      <button id="bStart" class="primary" disabled>Начать зарядку</button>
+      <button id="bStop" class="danger" disabled>Стоп</button>
+    </div>
+    <p class="hint">Esc останавливает зарядку.</p>
+  </section>
+  <section class="card fwonly mononly">
+    <details>
+      <summary>Настройки</summary>
+      <h3>Зарядка</h3>
+      <div class="form">
+        <div><label for="sI">Ток зарядки</label><select id="sI" disabled></select></div>
+        <div><label for="sV">Целевое напряжение</label><select id="sV" disabled></select></div>
+      </div>
+      <h3>Лимиты</h3>
+      <div class="form" id="gLimits"></div>
+      <h3>Настройки устройства</h3>
+      <div class="form" id="gPrefs"></div>
+      <p class="hint">Пункты меню устройства, сохраняются и применяются сразу. Ток и напряжение можно
+        менять только когда зарядка остановлена, а при открытом меню или другом экране на устройстве —
+        ничего. Напряжения хранения оставляют банку примерно наполовину заряженной для долгого хранения.</p>
+    </details>
+  </section>
+  <section class="card adv fwonly">
+    <h2>Питание и входы</h2>
+    <div class="kv" id="inputs"></div>
+  </section>
+  <div class="row2 adv fwonly mononly">
+    <section class="card">
+      <h2>Зарядка</h2>
+      <div class="kv" id="charger"></div>
+    </section>
+    <section class="card">
+      <h2>Лимиты</h2>
+      <div class="kv" id="limits"></div>
+    </section>
+  </div>
+  <section class="card adv fwonly mononly">
+    <h2>Уставки</h2>
+    <div class="kv" id="setpoints"></div>
+    <p class="hint">К чему зарядка регулирует: целевое напряжение банки, шина, которую она держит для
+      этой цели, установка тока зарядки. Каждый порт показывает свою уставку тока во время зарядки и
+      то, держит ли его лимитер ниже неё.</p>
+  </section>
+  <div class="row2 devonly fwonly">
+    <section class="card">
+      <h2>Шина</h2>
+      <div class="ctl">
+        <span class="seg"><button id="mPI" class="on">Регулируемый</button><button id="mRaw">Сырой duty</button></span>
+        <span class="applied" id="aRail"></span>
+      </div>
+      <div class="ctl" id="cSet"><label>уставка</label><input type="range" id="rSet" min="3000" max="3972"><input type="number" id="nSet" min="0" max="3972"><span class="num" id="vSet"></span></div>
+      <div class="ctl" id="cRaw" hidden><label>заполнение</label><input type="range" id="rRaw" min="0" max="400"><input type="number" id="nRaw" min="0" max="400"></div>
+      <p class="hint">Регулируемый: PI-контур прошивки держит шину на уставке (vu, по 1.0986 мВ, не выше 3972 = 4.35 В). Сырой duty:
+        PWM как есть; большее заполнение — ниже шина, и её останавливает только отсечка по перенапряжению шины.</p>
+    </section>
+    <section class="card">
+      <h2>Разрешения</h2>
+      <div class="toggles" id="flags"></div>
+      <p class="hint">Профиль входа: его отключение может просадить вход ниже минимума (заметно на 5 В
+        БП), и выходы портов отключатся. Вентилятор также крутится, когда плата тёплая. Общего
+        силового разрешения здесь нет (оно обесточило бы само устройство). Без глобального разрешения
+        выходы портов выключены.</p>
+    </section>
+  </div>
+  <section class="card fwonly">
+    <h2>Порты</h2>
+    <div class="ports" id="ports"></div>
+    <p class="hint mononly">Напряжение и ток каждого порта. На графике — ток за последние 10 с. Ток
+      каждого порта: auto следует общей установке тока, off исключает порт из цикла (не во время зарядки).</p>
+    <p class="hint adv mononly">Во время зарядки каждый порт также показывает свою уставку тока и то,
+      держит ли его лимитер ниже неё (ожидание: тока нет, пока нет места).</p>
+    <p class="hint devonly">PWM 0..400 на порт; BLEED переключает порт на путь разряда. Порт выше
+      4.40 В или 2.8 А отсекается прошивкой, пока его не выставить в 0 и не выключить ключ разряда.
+      На графике — ток за последние 10 с.</p>
+  </section>
+  <section class="card adv fwonly mononly">
+    <h2>События</h2>
+    <ol id="log"></ol>
+  </section>
+  <section class="card fwcard" id="fwcard">
+    <h2>Прошивка</h2>
+    <div class="kv wide" id="fwKv"></div>
+    <div class="actions" style="margin-top:10px">
+      <button id="bFlash" class="primary" disabled>Установить прошивку</button>
+      <button id="bCheck" disabled>Проверить устройство</button>
+      <button id="bFile" class="adv">Другой файл…</button><input type="file" id="fFile" accept=".bin" hidden>
+      <button id="bLoader" hidden>Выбрать устройство…</button>
+    </div>
+    <progress id="fwProg" max="100" value="0" hidden></progress>
+    <div id="fwMsg" class="hint"></div>
+    <p class="hint">Работающая OpenWS3 сама перезагружается в загрузчик, принимает новую прошивку и
+      стартует снова (не во время зарядки). Не отсоединяйте зарядку в этот момент. Если обновление
+      прервалось — зажмите левую кнопку при подключении USB-C и установите заново.
+      «Проверить устройство» только читает: перезагружает зарядку в загрузчик, сообщает о чипе и
+      области настроек и запускает прошивку снова.</p>
+  </section>
+</main>
+<script>
+'use strict';
+const VID = 0x34bf, PID = 0x1004;                   // прошивка; загрузчик чипа — с тем же vendor id и другим product id
+const BUNDLED = {"major": 0, "minor": 3, "pre": 1, "build": 3683306446, "dirty": 1, "built": "2026-11-30", "size": 51428, "sha256": "04d09e75dc7d303f495d21246e44bd757e8edd2f9bc21b9ae772c8530ef5c35f", "data": "AgFCMv////////8CAZ7//////zL/////////Mv////////8y/////////zL/////////Mv////////8y/////////zL/////////Mv////////8y/////////zL/////////Mv////////8y/////////zL/////////Mv////////8y/////////zL/////////Mv////////8y/////////zL/////////Mv////////8y/////////zL/////////Mv////////8CAgL//wAA4vvq8oAsAADg++rwgCTmtQIC6/YiAOK1AgLr8iIA4LUCAuvwIjD24KiCIPXT6sb1giKLgiIw9uaogiD12YDPEgJDgP7AAKiBGMDQtgAbGLbQAEAVtvcAUBDA4OZUB7QGAFAE5lT49tDg0NDQADLkc3WBfhICUeWCYAMCARF5AOlEAGAbegCQyOR433WgCeST8qMIuAACBaDZ9NrydaD/5Hj/9tj9eADoRABgCnkAdaAA5PMJ2Px43+hECWAMeQqQAADk8KPY/Nn6AgERwCTA4MDwwILAg8AHwAbABcAEwAPAAsABwADA0HXQABIDZ3WCARIGr6+CdYICwAcSBq/lgtAHkAPX8I+CEj74EkFFEgaX0NDQANAB0ALQA9AE0AXQBtAH0IPQgtDw0ODQJAIBFsAkwODA8MCCwIPAB8AGwAXABMADwALAAcAAwNB10AASe7HQ0NAA0AHQAtAD0ATQBdAG0AfQg9CC0PDQ4NAkAgEWEgMXEnfkEl3hEnH9gPuQAATk8PWgdcACdcgD9YBTsPd1ggAiQ7qAkP7M5PCj8JD+yHR48KPwo/Cj8KN0M/Cj8JD+7OTwo/CQ/uh0ePCj8KPwo/CjdDPwo/CQ/tJ0AfCjdJDwkP7ydAHwo3SQ8JD+0OTwo/CQ/vDwo/CQ/rF0VPCQ/rUE8JD+shTwkP62dBDwkP7ddIDwkP798JD+wOBEAfCQ/uDgRAHwIq+BD48Bd6UP73D4IpAABeWB8OD/fv99AMPvnlALjgGHBLylBB4NgPCNgiJ1k391lIB1kf91kgB1lQB1lv91sbN1sqh1swJ1tP51yRN1yg8SAmcSBS8SAuyQ/qh0P/B13ip1vIBDjoBTifB1iuB1jLFDiBBDqAIiQ6iAIpAAAOD8o+D9o+D+o+D/kAAAdAEs8OQ9o/DkPqPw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AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAB//wAAAAAf/////wA/gAAAH/gAAD//gAAAAD//////4H/gAAA/+AAAH/+AAAAAf//////g//AAAD/4AAAf/8AAAAB//////+D/+AAAP/gAAA//4AAAAP//////4P/8AAA/+AAAB//gAAAB///////g//4AAD/4AAAH//AAAAH//////+H//wAAP/gAAAP/+AAAA///////4f//gAA/+AAAAf/4AAAH///////h///AAD/4AAAB//wAAA///////+H///AAP/gAAAD//gAAD//AAAAD4f//+AA/+AAAAH/+AAAf/4AAAABh///8AD/4AAAAf/8AAD//AAAAAAH///4AP/gAAAA//4AAP/8AAAAAAf///wA/+AAAAB//gAB//gAAAAAB////gD/4AAAAD//AAP/8P/gAAAH////AP/gAAAAP/+AA//w/+AAAAf///+A/+AAAAAf/4AH/+D/4AAAB/8//8D/4AAAAA//wA//wP/gAAAH/x//4P/gAAAAD//gH/+A/+AAAAf/D//4/+AAAAAH/+Af/4D/4AAAB/8H//z/4AAAAAP/8D//AP/gAAAH/wP//v/gAAAAA//4f/4A/+AAAA//Af///+AAAAAB//h//gD/4AAAD/8A////4AAAAAD//P/8AP/gAAAf/gA////gAAAAAP////gA/+AAAB/+AB///+AAAAAAf///+AD/4AAAf/4AD///4AAAAAA////wAP/gAAD//gAH///gAAAAAB///+AA//AAB//8AAP//+AAAAAAH///wAD///////wAAf//4AAAAAAP///AAP//////+AAA///gAAAAAAf//4AA///////wAAB//+AAAAAAB///AAD//////+AAAD//4AAAAAAD//8AAP//////wAAAD//gAAAAAAH//gAA//////+AAAAH/+AAAAAAAf/8AAD//////gAAAAP/4AAAAAAA//gAAP/////4AAAAAf/AAAAAAAB/8AAA/////8AAAAAA/8AAAAAAAD/gAAD////8AAAAAAB/gAAAAAAAAgAAAAAAAAAAAAAAAAwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="};                                // { major, minor, pre, build, dirty, built, size, sha256, data (base64) } в файле из tools/bundle.py
+const V = 4.5 / 4096, A = 1 / 68.25;                 // показания -> вольты / амперы (vu, iu: src/adc.h)
+const NET_PER_MAH = 873600;                          // страница 4: заряд в 1/16 iu за такты 4.5 мс (USB.md)
+const vccOf = bandgap => bandgap ? 1.19 * 4096 / bandgap : 0;
+const BG_NOM = 1071;                                // счёт bandgap, на котором сделаны шкалы: показание входа = счёт x BG_NOM / bandgap
+const rd = (raw, bg) => bg ? raw * BG_NOM / bg : raw;       // только входное напряжение; остальные каналы — обычный счёт
+const vinV = r => (r + 1) * 0.4 / 61;                // показание VIN в вольтах (cal.c)
+const vminV = v => v <= 200 ? v * 0.05 : 10 + (v - 200) * 0.5;   // настройка MIN IN VOLTS в вольтах (limits.h VMIN_MV)
+const CMD = { STOP: 1, START: 2, SET_CURRENT: 3, SET_VOLTAGE: 4, ISP: 6, DEV_ENTER: 7, DEV_SET: 8, DEV_LEAVE: 9, PORT_VALUE: 10, SET_ITEM: 11 };   // USB.md
+const DF = { GLOBAL: 1, FAN: 2, PROFILE: 4, BEEP: 8, RAW: 16 };
+const SCR_DEV = 14;
+const SEND_EVERY = 10;                               // отчётов телеметрии (по 10 мс) между командами: сторожевой таймер прошивки 0.5 с
+const HIST = 500;                                    // точек графика (страница 3 каждые 20 мс: 10 с)
+const SESSION = 1 + Math.floor(Math.random() * 255);    // режим разработчика слушает только хост, который его открыл
+const STOP = { 1: 'низкое входное', 2: 'низкий VCC', 3: 'шина', 4: 'пользователь', 5: 'минимальное входное напряжение' };
+const STATE = ['IDLE', 'PROBE', 'CHARGE', 'REST', 'DONE', 'BLEED', 'FAULT', 'WAIT'];
+const STATE_TXT = ['Простой', 'Проверка', 'Зарядка', 'Отдых', 'Готово', 'Разряд', 'Ошибка', 'Ожидание'];   // простой вид
+const VOLTS = ['4.20 В', '4.35 В', '3.80 В хранение', '3.85 В хранение'];
+const PHASE = { 1: 'ожидание шины', 2: 'заставка', 3: 'проверка VCC', 4: 'самотест шины', 5: 'проверка входа', 7: 'работа', 128: 'ФАТАЛЬНАЯ ОШИБКА' };
+const LMODE = ['поровну', 'CH1 первый', 'сначала высокое V'];
+const P_NONE = 10000;                                // страница 2: значение бюджета «без лимита»
+
+let dev = null, kind = '', fw = null, busy = false, pickLoader = null, p1 = null, p2 = null, p3 = null, p4 = null, out = null;
+const events = [];                                   // журнал монитора, новые сверху
+let nrx = 0, lastRx = 0, sending = false, dirty = false, beep = 0, seq = 1, msg = '', reopening = false, leaving = false, entering = false;
+const hist = [...Array(6)].map(() => []);
+const $ = id => document.getElementById(id);
+const six = f => [0, 1, 2, 3, 4, 5].map(f);          // по значению на порт
+
+/* ---- телеметрия ---- */
+function parse(dv) {
+  const r = new Uint8Array(dv.buffer, dv.byteOffset, dv.byteLength);
+  if (r.length !== 64 || r[0] !== 0x57 || r[1] !== 0x33 || !r[2] || r[2] !== r[63]) return;
+  const u16 = i => (r[i] << 8) | r[i + 1];
+  const u32 = i => r[i] * 16777216 + (r[i + 1] << 16) + (r[i + 2] << 8) + r[i + 3];
+  const plot = i => { for (let k = 0; k < 6; k++) { hist[k].push(i[k] * A); if (hist[k].length > HIST) hist[k].shift(); } };
+  if (r[3] === 1) {
+    const prev = p1;
+    p1 = { ms: u32(4), run: r[8] & 1, volt: (r[8] >> 1) & 3, railHold: (r[8] >> 5) & 1,
+           strap: (r[8] >> 6) & 1, iset: r[9], ver: r[10], stop: r[11], alarm: r[12] & 15, screen: r[12] >> 4,
+           evSeq: r[13], evCode: r[14], evPort: r[15], cmdSeq: r[16], cmdRes: r[17], state: six(k => r[18 + k]), sw: r[24], phase: r[25],
+           duty: six(k => u16(26 + 2 * k)), v: six(k => u16(38 + 2 * k)), i: six(k => r[50 + k]),
+           rail: u16(56), vin: u16(58), bandgap: u16(60), railDuty: r[62] * 4 };
+    if (!inDev()) {
+      plot(p1.i);
+      if (prev && prev.screen !== SCR_DEV) logChanges(prev, p1);
+    }
+  } else if (r[3] === 2) {
+    p2 = { ilim: r[8], vmin: r[9], vcut: r[10], lmode: r[11], budget: u16(12), estMa: u16(18), bcnt: u16(20),
+           gate: six(k => r[24 + k]), want: six(k => r[30 + k]), pset: six(k => r[36 + k]), stack: r[46], setpoint: u16(42), target: u16(44), fan: r[56], build: u16(57) * 65536 + u16(59), dirty: r[61], pre: r[47], sound: r[48], theme: r[49], usbOff: r[50] };
+  } else if (r[3] === 3) {
+    p3 = { v: six(k => u16(8 + 2 * k)), i: six(k => u16(20 + 2 * k)),
+           therm: u16(32), vin: u16(34), rail: u16(36), bandgap: u16(38), duty: six(k => u16(40 + 2 * k)),
+           railDuty: u16(52), sw: r[54], flags: r[55], b1: r[56] & 1, b2: (r[56] >> 1) & 1, strap: (r[56] >> 2) & 1,
+           watchdog: r[57] & 1, supplyStop: (r[57] >> 1) & 1, trip: r[58], setpoint: u16(59) };
+    plot(p3.i);
+    if (entering && inDev()) { entering = false; startOutputs(); }   // только после нашего Enter: не перехватываем чужую сессию
+  } else if (r[3] === 4) {
+    p4 = { net: six(k => (u32(8 + 4 * k) | 0) / NET_PER_MAH), vStart: six(k => u16(32 + 2 * k) * V), est: six(k => r[44 + k]) };
+  }
+}
+const inDev = () => p1 && p1.screen === SCR_DEV;
+
+function logChanges(a, b) {                          // обычный режим: что изменилось между двумя отчётами страницы 1
+  const add = text => { events.unshift({ ms: b.ms, text }); if (events.length > 200) events.pop(); };
+  if (a.run !== b.run) add(b.run ? 'зарядка началась' : 'зарядка остановлена');
+  for (let k = 0; k < 6; k++) if (a.state[k] !== b.state[k]) add(`P${k + 1}  ${STATE[a.state[k]]} → ${STATE[b.state[k]]}`);
+  if (a.evSeq !== b.evSeq) add(b.evCode === 1 ? `P${b.evPort + 1} готово` : b.evCode === 2 ? `P${b.evPort + 1} ОШИБКА` :
+                               b.evCode === 3 ? 'остановка: ' + (STOP[b.evPort] || b.evPort) : 'событие ' + b.evCode);
+  if (a.phase !== b.phase) add('фаза: ' + (PHASE[b.phase] || b.phase));
+}
+
+function onReport(e) {
+  lastRx = performance.now();
+  parse(e.data);
+  if (out && p1 && p1.cmdSeq === seq && p1.cmdRes !== 0) { out = null; msg = 'Другая программа перехватила режим разработчика.'; syncControls(); }
+  if (p1 && !inDev()) {
+    if (out && !leaving) msg = 'Устройство вышло из режима разработчика (обе кнопки удержаны на нём?).';
+    out = null; leaving = false; syncControls();
+  }
+  if (out && (dirty || ++nrx % SEND_EVERY === 0)) sendOutputs();   // по телеметрии, не по таймеру: работает и в фоновых вкладках
+}
+
+/* ---- команды ---- */
+async function sendRaw(bytes) {
+  const b = new Uint8Array(64); b.set(bytes);
+  await dev.sendReport(0, b);
+}
+function command(c, arg = 0, extra = []) {           // результат, когда страница 1 его подтвердит; extra: байты 3..
+  seq = seq % 254 + 1;
+  const s = seq, t0 = performance.now();
+  return sendRaw([c, arg, s, ...extra]).then(() => new Promise((ok, fail) => {
+    const tick = () => {
+      if (p1 && p1.cmdSeq === s) return ok(p1.cmdRes);
+      if (performance.now() - t0 > 2000) return fail(new Error('команда ' + c + ' не подтверждена'));
+      setTimeout(tick, 20);
+    };
+    tick();
+  }));
+}
+async function sendOutputs() {
+  if (sending || !dev) return;
+  sending = true; dirty = false;
+  const rail = out.flags & DF.RAW ? out.raw : out.setpoint;
+  const b = [CMD.DEV_SET, out.flags | (beep > 0 ? DF.BEEP : 0), seq, out.sw, rail >> 8, rail & 255];
+  for (const d of out.duty) b.push(d >> 8, d & 255);
+  b.push(SESSION);
+  if (beep > 0) beep--;
+  try { await sendRaw(b); } catch (e) { msg = 'отправка не удалась: ' + e.message; }
+  sending = false;
+}
+
+/* ---- запрашиваемые выходы ---- */
+function startOutputs() {                            // всё выключено, шина там, где её держит прошивка
+  out = { duty: six(() => 0), sw: 0, flags: p3.flags & DF.PROFILE, setpoint: p3.setpoint, raw: p3.railDuty };   // вывод профиля как есть: от него зависит вход
+  msg = ''; syncControls();
+}
+function allOff() {
+  if (!out) return;
+  out.duty = six(() => 0); out.sw = 0; out.flags &= DF.RAW | DF.PROFILE; dirty = true; syncControls();
+}
+const clamp = (v, hi) => Math.max(0, Math.min(hi, Math.round(+v || 0)));
+
+/* ---- соединение ---- */
+const verText = (major, minor, pre, build, dirty) => `${major}.${minor}${pre ? '-beta.' + pre : ''} (сборка ${build.toString(16).padStart(8, '0')}${dirty ? '+' : ''})`;
+const installed = () => !(p1 && p1.ver && p2 && !inDev()) ? '' :
+  p2.build ? verText(p1.ver >> 4, p1.ver & 15, p2.pre, p2.build, p2.dirty) : (p1.ver >> 4) + '.' + (p1.ver & 15) + ' (более ранняя сборка)';
+/* новейшая прошивка — та, что внутри этой страницы: страница публикуется с каждым релизом */
+const bundledText = () => BUNDLED ? verText(BUNDLED.major, BUNDLED.minor, BUNDLED.pre, BUNDLED.build, BUNDLED.dirty) : '';
+const rel = (major, minor, pre) => (major * 1000 + minor) * 1000 + (pre || 999);   // финальный релиз (pre 0) новее своих бет
+const fwState = () => {                              // 'update', 'same', 'other' (тот же релиз, другая сборка), 'newer' или '' (неизвестно)
+  if (!BUNDLED || kind !== 'fw' || !p1 || !p2 || inDev()) return '';
+  if (!p1.ver || !p2.build) return 'update';         // ранняя OpenWS3, не отдающая версию / сборку
+  const a = rel(p1.ver >> 4, p1.ver & 15, p2.pre), b = rel(BUNDLED.major, BUNDLED.minor, BUNDLED.pre);
+  return a < b ? 'update' : a > b ? 'newer' : p2.build === BUNDLED.build && p2.dirty === BUNDLED.dirty ? 'same' : 'other';
+};
+let updAsked = false, updSkipped = false;           // это соединение: попап показан / пользователь решил продолжить без обновления
+const updAsk = (start) => {
+  $('dlgText').textContent = 'Стоит ' + (installed() || 'ранняя OpenWS3') + ', новейшая — ' + bundledText() + '.' + (p1.run ? ' Сначала остановите зарядку: обновлять во время зарядки нельзя.' : '');
+  $('dlgGo').disabled = !!p1.run; $('dlgStart').hidden = !start;
+  if (!$('updDlg').open) $('updDlg').showModal();
+};
+$('dlgGo').onclick = () => { $('updDlg').close(); $('bUpdate').click(); };
+$('dlgSkip').onclick = () => { updSkipped = true; $('updDlg').close(); };
+$('dlgStart').onclick = () => { updSkipped = true; $('updDlg').close(); $('bStart').click(); };
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+async function connect(d) {
+  dev = d; kind = d.productId === PID ? 'fw' : 'isp';
+  if (!dev.opened) await dev.open();
+  p1 = p2 = p3 = p4 = out = null; ispRx.length = 0; updAsked = updSkipped = false;
+  dev.addEventListener('inputreport', kind === 'fw' ? onReport : ispOnReport);
+  lastRx = performance.now();
+  $('conn').textContent = 'подключено: ' + (dev.productName || 'OpenWS3');
+  fwShow();
+}
+function disconnected() {
+  dev = null; kind = ''; p1 = p2 = p3 = p4 = out = null; syncControls(); fwShow();
+}
+async function reopen() {                            // телеметрия пропала (долгоживущий хендл клинит после OUT-отчёта)
+  if (reopening || !dev) return;
+  reopening = true;
+  try { await dev.close(); await dev.open(); lastRx = performance.now(); } catch (e) { msg = 'переподключение не удалось: ' + e.message; }
+  reopening = false;
+}
+async function waitFor(match, ms) {                  // разрешённое устройство, появившееся за ms
+  for (const end = performance.now() + ms; performance.now() < end; await sleep(250)) {
+    const d = (await navigator.hid.getDevices()).find(match);
+    if (d) return d;
+  }
+}
+async function restartIntoLoader() {                // работающая прошивка перезагружается в загрузчик чипа (без кнопки); устройство-загрузчик, если появилось
+  fwStatus('Перезапуск устройства в загрузчик…');
+  await sendRaw([CMD.ISP, 0, 0]).catch(() => {});
+  return waitFor(isLoader, 8000);
+}
+async function reconnectToFirmware(done) {          // после того как загрузчик снова запустил прошивку
+  const d = await waitFor(isFw, 10000);
+  if (d) { await connect(d); fwStatus('Готово: ' + done); }
+  else { disconnected(); fwStatus('Готово. Нажмите «Подключить», чтобы соединиться с устройством снова.'); }
+}
+const isFw = d => d.vendorId === VID && d.productId === PID, isLoader = d => d.vendorId === VID && d.productId !== PID;
+$('bConnect').onclick = $('bInstall').onclick = async () => {
+  if (!('hid' in navigator)) { msg = 'В этом браузере нет WebHID: используйте Chrome или Edge.'; return; }
+  try {
+    const [d] = await navigator.hid.requestDevice({ filters: [{ vendorId: VID }] });
+    if (d) await connect(d);
+  } catch (e) { msg = 'подключение не удалось: ' + e.message; }
+};
+$('bEnter').onclick = async () => {
+  try {
+    leaving = false;
+    const res = await command(CMD.DEV_ENTER, SESSION);
+    entering = res === 0;
+    msg = res === 0 ? '' : 'Отказано: устройство заряжает, или режим разработчика держит другая программа.';
+  } catch (e) { msg = e.message; }
+};
+$('bLeave').onclick = async () => { out = null; leaving = true; syncControls(); try { await command(CMD.DEV_LEAVE); } catch (e) { msg = e.message; leaving = false; } };
+$('bOff').onclick = allOff;
+$('bStart').onclick = async () => {
+  if (fwState() === 'update' && !updSkipped) return updAsk(true);     // зарядка на старой прошивке: ещё раз спросить
+  try { msg = await command(CMD.START) === 0 ? '' : 'Старт отклонён: активен стоп супервизора (вход, VCC или шина).'; } catch (e) { msg = e.message; }
+};
+$('bStop').onclick = async () => { try { await command(CMD.STOP); msg = ''; } catch (e) { msg = e.message; } };
+$('bBeep').onclick = () => { beep = 3; dirty = true; };
+addEventListener('keydown', e => { if (e.key === 'Escape') { if (inDev()) allOff(); else if (p1 && p1.run) command(CMD.STOP).catch(() => {}); } });
+addEventListener('pagehide', () => { if (dev && out) sendRaw([CMD.DEV_LEAVE, 0, 0]); });   // по возможности; остальное накрывает сторожевой таймер
+setInterval(() => { if (dev && kind === 'fw' && performance.now() - lastRx > 1500) reopen(); }, 500);
+if ('hid' in navigator) {
+  navigator.hid.addEventListener('disconnect', e => { if (e.device === dev) disconnected(); });
+  navigator.hid.getDevices().then(ds => { const d = ds.find(isFw) || ds.find(isLoader); if (d) connect(d); });
+} else $('noHid').hidden = false;
+
+/* ---- виды ---- */
+let adv = false;
+try { adv = localStorage.getItem('openws3.view') === 'adv'; } catch (e) {}
+function setView(a) {
+  adv = a;
+  try { localStorage.setItem('openws3.view', a ? 'adv' : 'simple'); } catch (e) {}
+}
+$('bSimple').onclick = () => setView(false);
+$('bAdv').onclick = () => setView(true);
+
+/* ---- настройки зарядки ---- */
+const selI = $('sI'), selV = $('sV');
+for (let n = 3; n <= 13; n++) selI.add(new Option((n / 10).toFixed(1) + ' А', 7 * n));
+VOLTS.forEach((t, n) => selV.add(new Option(t, n)));
+const setting = (sel, cmd) => sel.onchange = async () => {
+  try { msg = await command(cmd, +sel.value) === 0 ? '' : 'Отказано: сначала остановите зарядку.'; } catch (e) { msg = e.message; }
+};
+setting(selI, CMD.SET_CURRENT); setting(selV, CMD.SET_VOLTAGE);
+
+/* ---- настройки меню (USB.md, команда 11): значение — сырой байт настройки, варианты — шаги меню ---- */
+const steps = (from, to, step) => { const a = []; for (let v = from; v <= to; v += step(v)) a.push(v); return a; };
+const ILIMS = [0, ...steps(5, 100, v => v < 30 ? 1 : 5)];                          // 0.5 .. 3.0 А по 0.1 А, далее по 0.5 А до 10 А
+const VMINS = [0, ...steps(96, 230, v => v < 100 ? 1 : v < 120 ? 2 : v < 200 ? 10 : 1)];   // 4.80 .. 5.00 В по 0.05 В, .. 6 В по 0.1 В, далее по 0.5 В до 25 В
+const SETTINGS = [
+  ['Макс. ток входа', 'gLimits', 0, 'ilim', ILIMS.map(v => [v, v ? (v / 10).toFixed(1) + ' А' : 'выкл'])],
+  ['Мин. напряжение входа', 'gLimits', 1, 'vmin', VMINS.map(v => [v, v ? vminV(v).toFixed(2) + ' В' : 'выкл'])],
+  ['Ниже минимума', 'gLimits', 2, 'vcut', [[0, 'ограничение'], [1, 'стоп цикла']]],
+  ['Регулирование', 'gLimits', 3, 'lmode', LMODE.map((t, n) => [n, t])],
+  ['Звук', 'gPrefs', 4, 'sound', [[1, 'вкл'], [0, 'выкл']]],
+  ['Питание по USB', 'gPrefs', 6, 'usbOff', [[0, 'вкл'], [1, 'отключено']]],
+  ['Тема', 'gPrefs', 5, 'theme', ['классика', 'спокойная', 'янтарь', 'высокий контраст', 'неон'].map((t, n) => [n, t])],
+].map(([name, group, item, key, opts]) => {
+  const label = document.createElement('div'), sel = document.createElement('select');
+  opts.forEach(([v, t]) => sel.add(new Option(t, v)));
+  sel.onchange = async () => {
+    try { msg = await command(CMD.SET_ITEM, item, [+sel.value]) === 0 ? '' : 'Отказано: сначала закройте меню на устройстве.'; } catch (e) { msg = e.message; }
+  };
+  label.innerHTML = `<label>${name}</label>`;
+  label.append(sel);
+  $(group).append(label);
+  return { sel, key };
+});
+
+/* ---- обновление прошивки: USB-загрузчик чипа (кадры как в tools/isp.py) ---- */
+const ispRx = [];                                    // отчёты загрузчика, ещё не прочитанные
+let ispWake = null;
+function ispOnReport(e) {
+  ispRx.push(new Uint8Array(e.data.buffer.slice(e.data.byteOffset, e.data.byteOffset + e.data.byteLength)));
+  if (ispWake) ispWake();
+}
+function ispFrame(cmd, data = []) {                  // 46 B9 6A, длина, cmd + данные, 16-битная сумма от 6A, 16
+  const body = [cmd, ...data], total = 3 + body.length + 2 + 1;
+  const sum = (0x6a + (total >> 8) + (total & 255) + body.reduce((a, b) => a + b, 0)) & 0xffff;
+  return Uint8Array.from([0x46, 0xb9, 0x6a, total >> 8, total & 255, ...body, sum >> 8, sum & 255, 0x16]);
+}
+async function ispSend(frame) {
+  ispRx.length = 0;
+  for (let i = 0; i < frame.length; i += 64) {
+    const r = new Uint8Array(64); r.set(frame.subarray(i, i + 64));
+    await dev.sendReport(0, r);
+  }
+}
+async function ispRecv(ms) {                         // [cmd, data] следующего кадра загрузчика или [] по таймауту
+  const end = performance.now() + ms;
+  let buf = new Uint8Array(0);
+  for (;;) {
+    while (ispRx.length) {
+      const r = ispRx.shift(), n = new Uint8Array(buf.length + r.length);
+      n.set(buf); n.set(r, buf.length); buf = n;
+      const j = buf.findIndex((x, i) => x === 0x46 && buf[i + 1] === 0xb9 && buf[i + 2] === 0x68);
+      if (j >= 0 && buf.length >= j + 5) {
+        const last = j + 5 + ((buf[j + 3] << 8 | buf[j + 4]) - 3);
+        if (buf.length >= last) { const body = buf.slice(j + 5, last - 3); return body.length ? [body[0], body.slice(1)] : []; }
+      }
+    }
+    const left = end - performance.now();
+    if (left <= 0) return [];
+    await new Promise(r => { ispWake = r; setTimeout(r, left); });
+    ispWake = null;
+  }
+}
+async function ispCmd(cmd, data, ms = 2000) { await ispSend(ispFrame(cmd, data)); return ispRecv(ms); }
+let chip = null;                                     // что загрузчик сообщил о чипе (читает «Проверить устройство»)
+function chipRows() {                                // статусный пакет загрузчика из рукопожатия, строками для карточки
+  if (!chip || chip.length < 40) return [];
+  const u32 = a => ((chip[a] << 24) | (chip[a + 1] << 16) | (chip[a + 2] << 8) | chip[a + 3]) >>> 0;
+  const u16 = a => (chip[a] << 8) | chip[a + 1];
+  const bcd = v => (v >> 4) * 10 + (v & 15), two = v => String(v).padStart(2, '0');
+  const base = chip[15] * 256, size = base ? 0x10000 - base : 0;   // option byte: где начинается EEPROM в флеше 64 КБ (0: нет)
+  return [
+    ['Чип', 'загрузчик ' + (chip[16] >> 4) + '.' + (chip[16] & 15) + '.' + (chip[21] & 15) + String.fromCharCode(chip[17]),
+      'тактирование ' + (u32(0) / 1e6).toFixed(2) + ' МГц, bandgap ' + u16(34) + ' мВ, выпуск 20' + two(bcd(chip[36])) + '-' + two(bcd(chip[37])) + '-' + two(bcd(chip[38]))],
+    ['Область настроек', size >= 512 ? (size / 1024).toFixed(1) + ' КБ' : 'нет',
+      size >= 512 ? 'зарядка хранит здесь свои настройки' : 'хранить нечего: залейте прошивку с областью EEPROM 1K один раз',
+      size >= 512 ? 'OK' : 'Нет памяти', size >= 512 ? 'ok' : 'upd']
+  ];
+}
+async function ispWrite(image, progress) {          // стереть и прошить весь образ; загрузчик затем запускает приложение
+  const blocks = [];
+  for (let i = 0; i < image.length; i += 128) { const b = new Uint8Array(128).fill(255); b.set(image.subarray(i, i + 128)); blocks.push(b); }
+  while (blocks.length > 1 && blocks[blocks.length - 1].every(x => x === 255)) blocks.pop();   // стёртый флеш и так читается как 0xFF
+  let ok = false;
+  for (let n = 0; n < 10 && !ok; n++) {
+    const [c, d] = await ispCmd(0x00, [], 1000);
+    ok = c === 0x00; if (ok) chip = d;
+    if (!ok) await sleep(500);
+  }
+  if (!ok) throw new Error('загрузчик не отвечает');
+  await ispCmd(0x01, [0, 0, 0, 0, 0, 0, 0x80]);
+  await ispCmd(0x05, [0, 0, 0x5a, 0xa5]);
+  await ispCmd(0x03, [0, 0, 0x5a, 0xa5]);
+  await sleep(300);
+  for (let i = 0; i < blocks.length; i++) {
+    const a = 128 * i, [c, d] = await ispCmd(i ? 0x12 : 0x32, [a >> 8, a & 255, 0x5a, 0xa5, ...blocks[i]]);
+    if (c !== 0x02 || !d || d[0] !== 0x54) throw new Error('устройство отказало блок ' + (i + 1) + ' из ' + blocks.length);
+    progress(100 * (i + 1) / blocks.length);
+  }
+  try { await ispSend(ispFrame(0xff, [1])); } catch (e) {}   // устройство перезагружается: ответа ждать не нужно
+}
+
+function fwCheck(b) {
+  if (!b.length || b.length > 65536 || b[0] !== 0x02) return 'Это не образ прошивки OpenWS3 (.bin).';
+}
+function fwSet(name, data, meta = '') {
+  const bad = fwCheck(data);
+  if (bad) { fwStatus(bad, true); return; }
+  fw = { name, data, meta }; fwStatus(''); fwShow();
+}
+function fwStatus(text, bad) { $('fwMsg').textContent = text; $('fwMsg').className = 'hint' + (bad ? ' bad' : ''); }
+function kvSet(el, rows) {                           // rows: [подпись, значение, мелко, тег, класс тега]
+  el.textContent = '';
+  for (const [label, value, small, tag, cls] of rows) {
+    const d = document.createElement('div'), l = document.createElement('span'), v = document.createElement('b');
+    l.textContent = label; v.textContent = value; d.append(l, v);
+    if (small) { const m = document.createElement('small'); m.textContent = small; d.append(m); }
+    if (tag) { const t = document.createElement('em'); t.className = 'tag ' + cls; t.textContent = tag; d.append(t); }
+    el.append(d);
+  }
+}
+function fwShow() {
+  const used = fw ? fw.data.length - (() => { let n = 0; while (n < fw.data.length && fw.data[fw.data.length - 1 - n] === 255) n++; return n; })() : 0;
+  const st = fwState(), rows = [];
+  if (kind === 'isp') rows.push(['Зарядка', 'в режиме загрузчика', 'готова к программированию']);
+  if (kind === 'fw' && p1) {
+    const tag = { update: ['Доступно обновление', 'upd'], same: ['Актуальна', 'ok'], other: ['Другая сборка этого релиза', ''], newer: ['Новее этой страницы', ''] }[st] || [];
+    rows.push(['На зарядке', installed() || (inDev() ? 'режим разработчика: не показано' : p1.ver ? '…' : 'ранняя OpenWS3 (без версии)'), '', tag[0], tag[1]]);
+  }
+  if (BUNDLED) rows.push(['Новейшая (в этой странице)', bundledText(), 'сборка ' + BUNDLED.built + ', ' + (BUNDLED.size / 1024).toFixed(1) + ' КБ, SHA-256 ' + BUNDLED.sha256.slice(0, 12)]);
+  if (fw && !(BUNDLED && fw.name === 'OpenWS3 ' + bundledText())) rows.push(['Выбранный файл', fw.name, (used / 1024).toFixed(1) + ' КБ']);
+  else if (!fw) rows.push(['Прошивка', 'выберите файл (.bin) для установки']);
+  rows.push(...chipRows());
+  kvSet($('fwKv'), rows);
+  $('updChip').hidden = $('updCard').hidden = st !== 'update';
+  if (st === 'update' && !updAsked && !p1.run) { updAsked = true; updAsk(false); }   // раз за соединение, не посреди зарядки
+  if (st === 'update') {
+    $('updText').textContent = 'На зарядке стоит ' + (installed() || 'ранняя OpenWS3') + '. Новейшая прошивка — ' + bundledText() + ' — встроена в эту страницу.' +
+      (p1.run ? ' Сначала остановите зарядку: обновлять во время зарядки нельзя.' : '');
+    $('bUpdate').disabled = busy || !!p1.run;
+  }
+  $('bFlash').disabled = busy || !fw || !dev || (kind === 'fw' && !!(p1 && p1.run));
+  $('bCheck').disabled = busy || !dev || kind !== 'fw' || !!(p1 && (p1.run || inDev()));
+}
+setInterval(() => { if (!busy && kind === 'fw') fwShow(); }, 1000);   // установленная версия приходит с телеметрией
+$('bFile').onclick = () => $('fFile').click();
+$('fFile').onchange = async () => {
+  const f = $('fFile').files[0];
+  if (f) fwSet(f.name, new Uint8Array(await f.arrayBuffer()));
+  $('fFile').value = '';
+};
+$('bLoader').onclick = async () => {
+  try {
+    const [d] = await navigator.hid.requestDevice({ filters: [{ vendorId: VID }], exclusionFilters: [{ vendorId: VID, productId: PID }] });
+    if (d && pickLoader) pickLoader(d);
+  } catch (e) { fwStatus('Не удалось открыть устройство: ' + e.message, true); }
+};
+$('bCheck').onclick = async () => {                  // прочитать из загрузчика чип и область настроек, затем снова запустить прошивку
+  if (busy || !dev || kind !== 'fw') return;
+  busy = true; fwShow();
+  try {
+    const d = await restartIntoLoader();
+    if (!d) throw new Error('устройство не перезагрузилось в загрузчик');
+    await connect(d);
+    const [c, r] = await ispCmd(0x00, [], 2000);
+    if (c !== 0x00 || !r || r.length < 40) throw new Error('загрузчик не отвечает');
+    chip = r; fwShow();
+    await ispCmd(0xff, [1], 1000);                   // загрузчик снова запускает прошивку
+    await reconnectToFirmware('устройство снова работает.');
+  } catch (e) { fwStatus('Проверка не удалась: ' + e.message + '.', true); }
+  busy = false; fwShow();
+};
+$('bFlash').onclick = async () => {
+  if (busy || !fw) return;
+  if (kind === 'fw' && (!p1 || p1.run || inDev())) { fwStatus(p1 && p1.run ? 'Сначала остановите зарядку.' : 'Сначала выйдите из режима разработчика.', true); return; }
+  if (!confirm('Заменить прошивку на зарядке на ' + fw.name + '?' + (kind === 'isp' ? '\nТекущая прошивка будет стёрта.' : '') +
+               '\nOpenWS3 — экспериментальная прошивка, сделанная только для WhoopStor V3: продолжайте, только если это она.' +
+               '\nНе отсоединяйте зарядку, пока она не перезагрузится.')) return;
+  busy = true; fwShow();
+  const prog = $('fwProg');
+  try {
+    if (kind === 'fw') {                             // кнопка не нужна: работающая прошивка сама перезагружается в загрузчик
+      let d = await restartIntoLoader();
+      if (!d) {
+        fwStatus('Нажмите «Выбрать устройство…» и выберите устройство в списке.');
+        $('bLoader').hidden = false;
+        d = await new Promise(r => { pickLoader = r; });
+        $('bLoader').hidden = true; pickLoader = null;
+      }
+      await connect(d);
+    }
+    fwStatus('Запись…'); prog.hidden = false; prog.value = 0;
+    await ispWrite(fw.data, p => { prog.value = p; });
+    fwStatus('Готово. Устройство перезагружается…');
+    await reconnectToFirmware('устройство работает на новой прошивке.');
+  } catch (e) { fwStatus('Обновление не удалось: ' + e.message + '. Устройство ещё можно прошить: зажмите левую кнопку при подключении USB-C и установите заново.', true); }
+  busy = false; prog.hidden = true; fwShow();
+};
+const useBundled = () => fwSet('OpenWS3 ' + bundledText(), Uint8Array.from(atob(BUNDLED.data), c => c.charCodeAt(0)));
+if (BUNDLED) {
+  useBundled();
+  $('newest').textContent = 'Новейшая прошивка, в этой странице: OpenWS3 ' + bundledText() + ', сборка ' + BUNDLED.built + '.';
+  $('newest').hidden = false;
+} else $('bFile').classList.remove('adv');           // страница без образа: файл выбирает каждый
+$('bUpdate').onclick = () => { useBundled(); $('bFlash').click(); };   // дальше обычное подтверждение
+
+/* ---- элементы управления ---- */
+const portEls = [];
+for (let k = 0; k < 6; k++) {
+  const el = document.createElement('div');
+  el.className = 'port';
+  el.innerHTML = `<div class="top"><span class="id">P${k + 1}</span><span class="v num">-</span><span class="i num">-</span>
+      <span class="meta num"></span></div><canvas></canvas>
+    <div class="lim adv mononly"></div>
+    <div class="ctl mononly"><label>ток</label><select class="pset"></select></div>
+    <div class="ctl devonly"><label>PWM</label><input type="range" min="0" max="400" value="0"><input type="number" min="0" max="400" value="0"></div>
+    <div class="ctl devonly"><label class="toggle"><input type="checkbox"> ключ разряда</label><span class="applied"></span></div>`;
+  $('ports').append(el);
+  const [range, num] = el.querySelectorAll('.ctl input:not([type=checkbox])');
+  const sw = el.querySelector('input[type=checkbox]');
+  const setDuty = v => { if (!out) return; out.duty[k] = clamp(v, 400); range.value = num.value = out.duty[k]; dirty = true; };
+  range.oninput = () => setDuty(range.value);
+  num.onchange = () => setDuty(num.value);
+  sw.onchange = () => { if (!out) return; out.sw = sw.checked ? out.sw | (1 << k) : out.sw & ~(1 << k); dirty = true; };
+  const pset = el.querySelector('.pset');            // своё значение порта: off, auto (общий ток) или шаг тока
+  pset.add(new Option('выкл', 0)); pset.add(new Option('auto', 1));
+  for (let n = 3; n <= 13; n++) pset.add(new Option((n / 10).toFixed(1) + ' А', 7 * n));
+  pset.onchange = async () => {
+    try { msg = await command(CMD.PORT_VALUE, k, [+pset.value]) === 0 ? '' : 'Отказано: сначала остановите зарядку.'; } catch (e) { msg = e.message; }
+  };
+  portEls.push({ el, range, num, sw, pset, v: el.querySelector('.v'), i: el.querySelector('.i'), meta: el.querySelector('.meta'),
+                 canvas: el.querySelector('canvas'), applied: el.querySelector('.applied'), lim: el.querySelector('.lim') });
+}
+const FLAGS = [['GLOBAL', 'Общее разрешение (P5.2)'], ['FAN', 'Вентилятор (P0.7)'], ['PROFILE', 'Профиль входа (P5.3)']];
+const flagEls = FLAGS.map(([f, name]) => {
+  const w = document.createElement('div');
+  w.innerHTML = `<label class="toggle"><input type="checkbox"> ${name}</label> <span class="applied"></span>`;
+  $('flags').append(w);
+  const cb = w.querySelector('input');
+  cb.onchange = () => { if (!out) return; out.flags = cb.checked ? out.flags | DF[f] : out.flags & ~DF[f]; dirty = true; };
+  return { f, cb, applied: w.querySelector('.applied') };
+});
+function setMode(raw) {
+  if (!out) return;
+  if (raw && !(out.flags & DF.RAW) && p3) out.raw = p3.railDuty;   // сырой режим стартует от текущего регулятора: без скачка
+  out.flags = raw ? out.flags | DF.RAW : out.flags & ~DF.RAW; dirty = true; syncControls();
+}
+$('mPI').onclick = () => setMode(false);
+$('mRaw').onclick = () => setMode(true);
+const setSet = v => { if (!out) return; out.setpoint = clamp(v, 3972); dirty = true; syncControls(); };
+const setRawDuty = v => { if (!out) return; out.raw = clamp(v, 400); dirty = true; syncControls(); };
+$('rSet').oninput = () => setSet($('rSet').value); $('nSet').onchange = () => setSet($('nSet').value);
+$('rRaw').oninput = () => setRawDuty($('rRaw').value); $('nRaw').onchange = () => setRawDuty($('nRaw').value);
+
+function syncControls() {                            // элементы показывают то, что мы запрашиваем
+  const o = out || { duty: six(() => 0), sw: 0, flags: 0, setpoint: p3 ? p3.setpoint : 3836, raw: 0 };
+  portEls.forEach((p, k) => { p.range.value = p.num.value = o.duty[k]; p.sw.checked = !!(o.sw & (1 << k)); });
+  flagEls.forEach(x => { x.cb.checked = !!(o.flags & DF[x.f]); });
+  const raw = !!(o.flags & DF.RAW);
+  $('mPI').classList.toggle('on', !raw); $('mRaw').classList.toggle('on', raw);
+  $('cSet').hidden = raw; $('cRaw').hidden = !raw;
+  $('rSet').value = $('nSet').value = o.setpoint; $('vSet').textContent = (o.setpoint * V).toFixed(3) + ' В';
+  $('rRaw').value = $('nRaw').value = o.raw;
+}
+
+/* ---- вывод, 10 раз в секунду ---- */
+function spark(c, data) {
+  const w = c.clientWidth, h = c.clientHeight, dpr = devicePixelRatio || 1;
+  if (c.width !== w * dpr) { c.width = w * dpr; c.height = h * dpr; }
+  const g = c.getContext('2d');
+  g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, w, h);
+  const css = getComputedStyle(document.documentElement);
+  g.strokeStyle = css.getPropertyValue('--track'); g.beginPath(); g.moveTo(0, h - 0.5); g.lineTo(w, h - 0.5); g.stroke();
+  if (data.length < 2) return;
+  const top = Math.max(0.5, ...data);
+  g.strokeStyle = css.getPropertyValue('--spark'); g.lineWidth = 1.5; g.beginPath();
+  data.forEach((y, n) => { const x = w * (n + HIST - data.length) / (HIST - 1), yy = h - 2 - (h - 4) * y / top; n ? g.lineTo(x, yy) : g.moveTo(x, yy); });
+  g.stroke();
+}
+function render() {
+  const connected = !!dev && performance.now() - lastRx < 1500, live = connected && !!out && inDev();
+  document.body.classList.toggle('mode-dev', !!inDev());
+  document.body.classList.toggle('adv', adv || !!inDev());
+  document.body.classList.toggle('has-dev', !!dev);
+  document.body.classList.toggle('has-fw', !!dev && kind === 'fw');
+  $('bSimple').classList.toggle('on', !adv && !inDev()); $('bAdv').classList.toggle('on', adv || !!inDev());
+  $('bConnect').hidden = !!dev;
+  document.body.classList.toggle('locked', !live);
+  $('bEnter').disabled = !connected || inDev() || (p1 && p1.run); $('bLeave').disabled = !connected || !inDev();
+  $('bOff').disabled = $('bBeep').disabled = !live;
+  $('bStart').disabled = !connected || !p1 || p1.run || p1.phase !== 7; $('bStop').disabled = !connected || !p1 || !p1.run;
+  const idle = connected && p1 && !p1.run && p1.phase === 7 && !inDev();
+  selI.disabled = selV.disabled = !idle || !!p1.screen;
+  if (p1 && !inDev()) { if (document.activeElement !== selI) selI.value = p1.iset; if (document.activeElement !== selV) selV.value = p1.volt; }
+  const open = idle && p2 && !p1.screen;
+  SETTINGS.forEach(x => { x.sel.disabled = !open; if (p2 && document.activeElement !== x.sel) x.sel.value = p2[x.key]; });
+  if (dev && kind === 'isp') $('conn').textContent = 'устройство в режиме загрузчика';
+  else if (dev && !connected) $('conn').textContent = 'подключено, нет телеметрии';
+  else if (dev) $('conn').textContent = (inDev() ? 'режим разработчика' : p1 && p1.run ? 'обычный режим (зарядка)' : 'обычный режим') +
+                                        (installed() ? '  ·  прошивка ' + installed() : '') + (p1 ? '  ·  работает ' + (p1.ms / 1000).toFixed(0) + ' с' : '');
+
+  const warn = [];
+  if (msg) warn.push(msg);
+  if (live && p3.watchdog) warn.push('Сторожевой таймер: 0.5 с без команды — выходы портов выключены, шина вернулась на стартовую уставку.');
+  if (live && p3.supplyStop) warn.push('Стоп по питанию (' + (STOP[p1.stop] || 'вход / VCC') + '): выходы портов удерживаются выключенными.');
+  if (live && p3.trip) warn.push('Порт отсечён защитой (выше 4.40 В или 2.8 А): ' + six(k => k).filter(k => p3.trip >> k & 1).map(k => 'P' + (k + 1)).join(', ') + '. Выставьте его в 0 и выключите ключ разряда, чтобы снять.');
+  if (inDev() && !out && connected) warn.push('Режим разработчика держит другая программа.');
+  const fatal = connected && p1 && p1.phase === 128;
+  if (fatal) warn.push('ФАТАЛЬНАЯ ОШИБКА (перенапряжение шины или неудачный запуск): всё выключено до снятия питания.');
+  else if (connected && p1 && !inDev() && p1.alarm) warn.push('Тревога: ' + (STOP[p1.alarm] || p1.alarm) + (p1.alarm === 3 ? ' — потеря регулирования, зарядка на паузе' : ''));
+  $('banner').style.display = warn.length ? 'block' : 'none';
+  $('banner').className = fatal || (live && (p3.trip || p3.supplyStop || p3.watchdog)) ? 'bad' : '';
+  $('banner').innerHTML = warn.map(w => '<div>' + w + '</div>').join('');
+
+  if (kind === 'fw') $('bFlash').disabled = busy || !fw || !connected || !!(p1 && p1.run);
+  if (inDev()) renderDev(); else renderMonitor();
+}
+
+const item = (name, val, sub) => `<div><span>${name}</span><b class="num">${val}</b>${sub ? '<small class="num">' + sub + '</small>' : ''}</div>`;
+const counts = k => {                       // этот цикл: заряд банки (доля разрядной нагрузки — оценка, помечена ~) и стартовое напряжение
+  if (!p4.vStart[k]) return 'итог - · с -';
+  const n = p4.net[k];
+  return `итог ${p4.est[k] ? '~' : ''}${n < 0 ? '−' : '+'}${Math.abs(n).toFixed(1)} мА·ч · с ${p4.vStart[k].toFixed(3)} В`;
+};
+const amps = c => (c * A).toFixed(2) + ' А';
+const vccItem = d => item('VCC', vccOf(d.bandgap).toFixed(2) + ' В', 'bandgap ' + d.bandgap);
+const supplyItems = d => item('Вход', vinV(rd(d.vin, d.bandgap)).toFixed(2) + ' В', d.vin + ' cnt') + item('Шина', (d.rail * V).toFixed(3) + ' В', d.rail + ' cnt') + item('PWM шины', d.railDuty, '/ 400');
+function showVI(p, v, i) { p.v.textContent = (v * V).toFixed(3) + ' В'; p.i.textContent = (i * A).toFixed(3) + ' А'; }
+
+function renderMonitor() {
+  const d = p1;
+  if (!d) return;
+  $('sum').innerHTML =
+    `<div><span>Статус</span><b class="big">${d.phase === 128 ? 'Фатальная ошибка' : d.phase !== 7 ? 'Запуск…' : d.run ? (d.railHold ? 'Пауза' : 'Зарядка') : 'Готово'}</b></div>` +
+    item('Вход', vinV(rd(d.vin, d.bandgap)).toFixed(2) + ' В') +
+    item('Порты заряжаются', d.state.filter(x => x === 2).length + ' из 6');
+  $('inputs').innerHTML = supplyItems(d) + vccItem(d) +
+    (p2 ? item('Вентилятор', p2.fan ? 'ВКЛ' : 'выкл') : '') +
+    item('Перемычка P3.4', d.strap);
+  $('charger').innerHTML =
+    item('Состояние', d.run ? (d.railHold ? 'ПАУЗА' : 'ЗАРЯДКА') : 'простой') +
+    item('Цель', VOLTS[d.volt]) +
+    item('Фаза', PHASE[d.phase] || d.phase) +
+    item('Последний стоп', d.stop ? STOP[d.stop] || d.stop : '-');
+  $('setpoints').innerHTML =
+    item('Цель по банке', p2 ? (p2.target * V).toFixed(3) + ' В' : VOLTS[d.volt], p2 ? p2.target + ' vu' : '') +
+    item('Уставка шины', p2 ? (p2.setpoint * V).toFixed(3) + ' В' : '-', p2 ? p2.setpoint + ' vu' : '') +
+    item('Ток зарядки', (d.iset * A).toFixed(2) + ' А', d.iset + ' iu') +
+    item('Шина сейчас', (d.rail * V).toFixed(3) + ' В', 'PWM ' + d.railDuty);
+  $('limits').innerHTML = !p2 ? '' :
+    item('Макс. вход', p2.ilim ? (p2.ilim / 10).toFixed(1) + ' А' : 'выкл') +
+    item('Мин. вход', p2.vmin ? vminV(p2.vmin).toFixed(2) + ' В' : 'выкл', p2.vmin ? (p2.vcut ? 'стоп цикла' : 'ограничение') : '') +
+    item('Регулирование', LMODE[p2.lmode] || p2.lmode) +
+    item('Вход (оценка)', (p2.estMa / 1000).toFixed(2) + ' А') +
+    item('Бюджет', p2.budget >= P_NONE ? 'нет' : (p2.budget / 10).toFixed(1) + ' Вт', p2.bcnt ? '= ' + amps(p2.bcnt) : '') +
+    item('Стек свободен', p2.stack + ' байт', 'не использовался с загрузки');
+  portEls.forEach((p, k) => {
+    const st = d.state[k], sw = !!(d.sw >> k & 1);
+    p.el.classList.toggle('cut', st === 6);
+    showVI(p, d.v[k], d.i[k]);
+    p.meta.innerHTML = `<span class="st s${st}">${adv ? STATE[st] : STATE_TXT[st]}</span>` + (adv ? `<br>PWM ${d.duty[k]}${sw ? ' · разряд' : ''}` : '') +
+                  (p4 ? '<br>' + counts(k) : '');
+    p.lim.textContent = st === 2 && p2 ? 'уставка ' + amps(p2.want[k]) + ' · ' + ((p2.gate[k] & 3) === 2 ? 'лимитер: ожидание' : p2.gate[k] & 3 ? 'лимитер: держит' : 'без ограничений')
+                                       : 'уставка - (нет зарядки)';
+    if (p2 && document.activeElement !== p.pset && +p.pset.value !== p2.pset[k]) p.pset.value = p2.pset[k];
+    spark(p.canvas, hist[k]);
+  });
+  $('log').innerHTML = events.slice(0, 100).map(e => `<li><span class="num">${(e.ms / 1000).toFixed(1)} с</span>${e.text}</li>`).join('') ||
+                       '<li class="lim">пока пусто: здесь появятся смены состояний портов, завершённые и ошибочные порты и остановки</li>';
+}
+
+function renderDev() {
+  if (!p3) return;
+  const d = p3;
+  $('inputs').innerHTML = supplyItems(d) +
+    item('Уставка шины', (d.setpoint * V).toFixed(3) + ' В', d.setpoint) + vccItem(d) +
+    item('Термистор', d.therm, 'ADC0') +
+    item('Кнопка 1', d.b1 ? 'НАЖАТА' : 'отпущена') + item('Кнопка 2', d.b2 ? 'НАЖАТА' : 'отпущена') + item('Перемычка P3.4', d.strap);
+  $('aRail').textContent = 'применено: ' + (d.flags & DF.RAW ? 'сырой duty ' : 'регулируемый, duty ') + d.railDuty;
+  flagEls.forEach(x => { const on = !!(d.flags & DF[x.f]); x.applied.textContent = 'применено: ' + (on ? 'вкл' : 'выкл'); x.applied.classList.toggle('on', on); });
+  portEls.forEach((p, k) => {
+    const cut = !!(d.trip >> k & 1), sw = !!(d.sw >> k & 1);
+    p.el.classList.toggle('cut', cut);
+    showVI(p, d.v[k], d.i[k]);
+    p.meta.innerHTML = (cut ? '<span class="badge">ОТСЕЧЁН</span><br>' : '') + d.v[k] + ' / ' + d.i[k] + ' cnt<br>PWM ' + d.duty[k];
+    p.applied.textContent = 'применено: ' + (sw ? 'разряд' : 'зарядный путь');
+    p.applied.classList.toggle('on', sw);
+    spark(p.canvas, hist[k]);
+  });
+}
+syncControls();
+setInterval(render, 100);
+</script>
+</body>
+</html>
