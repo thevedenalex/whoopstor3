@@ -58,19 +58,10 @@ static void centered(uint8_t y, const char *text, uint8_t sx, uint8_t sy, uint16
     lcd_text(w >= LCD_PX_W ? 0 : (uint8_t)((LCD_PX_W - w) / 2), y, text, sx, sy, fg, bg);
 }
 
-#define STR_(x) #x
-#define STR(x)  STR_(x)
-#if FW_PRE
-#define FW_STAGE "-BETA." STR(FW_PRE)
-#else
-#define FW_STAGE ""
-#endif
-
 void ui_splash(void)
 {
     lcd_fill(0, 0, LCD_PX_W, LCD_PX_H, th(R_BG));
     lcd_mono(0, SPLASH_Y, SPLASH_W, SPLASH_H, SPLASH_BITS, th(R_TEXT), th(R_BG));
-    centered(SPLASH_Y + SPLASH_H + 4, "V" STR(FW_MAJOR) "." STR(FW_MINOR) FW_STAGE " " FW_BUILD_STR, 1, 1, th(R_DIM), th(R_BG));
 }
 
 static char XD mbig[8];                              /* the big line of the message on the screen, and its colour */

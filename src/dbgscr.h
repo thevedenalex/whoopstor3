@@ -11,7 +11,7 @@
 #include "board.h"
 #include "rowbuf.h"
 
-#define DBG_PAGES  6
+#define DBG_PAGES  7
 #define DBG_ROWS   10
 #define DBG_COLS   ROW_COLS
 

@@ -50,9 +50,9 @@ $(BUILD)/fw.bin: $(RELS)
 $(BUILD)/openws3.html: tools/openws3.html tools/bundle.py $(BUILD)/fw.bin
 	python3 tools/bundle.py $(BUILD)/fw.bin tools/openws3.html $@
 
-$(BUILD)/test_%: test/test_%.c $(PURE) $(wildcard src/*.h) test/check.h
+$(BUILD)/test_%: test/test_%.c $(PURE) $(wildcard src/*.h) test/check.h $(BUILD)/version_build.h
 	@mkdir -p $(BUILD)
-	$(HOSTCC) -std=c99 -Wall -Wextra -Werror -Isrc -o $@ $< $(PURE) -lm
+	$(HOSTCC) -std=c99 -Wall -Wextra -Werror -Isrc -I$(BUILD) -o $@ $< $(PURE) -lm
 
 TESTS   = $(patsubst test/%.c,$(BUILD)/%,$(wildcard test/test_*.c))
 

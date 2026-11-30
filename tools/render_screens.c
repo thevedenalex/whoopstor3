@@ -182,6 +182,8 @@ static void diag_screen(void)
     ui_text_enter();
     for (r = 0; r < DBG_ROWS; r++) ui_text_row(r, dbg_text(6, r), r == 0 ? th(R_INFO) : th(R_TEXT));
     save("diag_limits");
+    for (r = 0; r < DBG_ROWS; r++) ui_text_row(r, dbg_text(7, r), r == 0 ? th(R_INFO) : th(R_TEXT));
+    save("diag_version");
 }
 
 /* ---- port settings ---- */

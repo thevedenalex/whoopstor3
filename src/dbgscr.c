@@ -5,6 +5,17 @@
 #include "cfg.h"
 #include "sup.h"
 #include "ports.h"
+#include "theme.h"
+#include "version.h"
+#include "version_build.h"
+
+#define STR_(x) #x
+#define STR(x)  STR_(x)
+#if FW_PRE
+#define FW_STAGE "-BETA." STR(FW_PRE)
+#else
+#define FW_STAGE ""
+#endif
 
 static const char *state_name(uint8_t s)
 {
@@ -109,6 +120,14 @@ const char *dbg_text(uint8_t page, uint8_t row)
             }
         } else if (row == 7) { rb_str("A15 = bandgap, A8 = rail"); }
         else if (row == 8) { rb_str("A7 = VIN, A0 = thermistor"); }
+        break;
+    case 7:
+        switch (row) {
+        case 0: rb_str("VERSION"); break;
+        case 1: rb_str("FW V" STR(FW_MAJOR) "." STR(FW_MINOR) FW_STAGE); break;
+        case 2: rb_str("BUILD " FW_BUILD_STR); break;
+        case 3: rb_str("THEME "); rb_str(th_name(th_get())); break;
+        }
         break;
     }
     return rb_end();
