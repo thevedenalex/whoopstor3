@@ -172,7 +172,7 @@ While you edit, the item is marked orange and the bottom row changes to `< -`, `
 | | BELOW MIN | what happens when the input falls below that floor: `LIMIT` or `STOP RUN` |
 | | REGULATION | which ports get the available current first: `EQUAL`, `CH1 FIRST` or `HIGH V FIRST` |
 | **PREFERENCES** | SOUND | beeps `ON` or `OFF` |
-| | THEME | the colours: `CLASSIC`, `CALM`, `AMBER`, `HIGH CONTRAST` |
+| | THEME | the colours: `NEON` (the custom theme of this fork, the default), `CLASSIC`, `CALM`, `AMBER`, `HIGH CONTRAST` |
 | | DISABLE USB POWER | `NO` or `YES`. With `YES` the USB-C input is never switched on: use it when the charger is powered from the XT60 and the USB-C is only a data link to a computer (monitor, web page, flashing). A computer then neither powers the unit nor gets power from it. While it is on, the input voltage in the header is green and reads `USB OFF` for a second every four seconds, so you can see at a glance that the USB-C is isolated. On USB alone the unit shows `INPUT LOW` with `USB POWER OFF, USE XT60` and waits for the XT60; the menu still opens, so the setting can be switched back. Not while charging; takes effect at once, switching back to `NO` waits for the next start |
 | **DIAGNOSTICS** | | the technical pages, see below |
 
@@ -269,9 +269,12 @@ across the room (green; in `AMBER` a brighter amber).
 | <img src="docs/screens/main_charging.png" width="360"> | <img src="docs/screens/main_calm.png" width="360"> |
 | **AMBER** | **HIGH CONTRAST** |
 | <img src="docs/screens/main_amber.png" width="360"> | <img src="docs/screens/main_contrast.png" width="360"> |
+| **NEON** (this fork's default) | |
+| <img src="docs/screens/main_neon.png" width="360"> | |
 
 `CLASSIC` is the original look, `CALM` colours only what carries meaning, `AMBER` is one hue on black with red for trouble, and
-`HIGH CONTRAST` uses pure colours.
+`HIGH CONTRAST` uses pure colours. `NEON` is this fork's own theme: a near-black background with cyan, green and magenta accents;
+it is the default on a unit with nothing saved and its palette lives at the end of `src/theme.c` for tweaking.
 
 ## Sounds
 
@@ -298,7 +301,7 @@ A unit with nothing saved starts with these values:
 | BELOW MIN | LIMIT |
 | REGULATION | CH1 FIRST |
 | SOUND | ON |
-| THEME | CLASSIC |
+| THEME | NEON |
 | DISABLE USB POWER | NO |
 | every port | AUTO |
 

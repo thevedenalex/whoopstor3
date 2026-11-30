@@ -38,7 +38,7 @@ vcc_volts = lambda bandgap: 1.19 * 4096 / bandgap if bandgap else 0
 vmin_volts = lambda v: v * 0.05 if v <= 200 else 10 + (v - 200) * 0.5        # limits.h VMIN_MV
 
 
-THEMES = ['CLASSIC', 'CALM', 'AMBER', 'HIGH CONTRAST']
+THEMES = ['CLASSIC', 'CALM', 'AMBER', 'HIGH CONTRAST', 'NEON']
 LMODE = ['EQUAL', 'CH1 FIRST', 'HIGH V FIRST']
 P_NONE = 10000                       # budget value meaning "no limit"
 _lim = {}                            # the latest page 2 (limits / supervision), merged into every page 1 report
