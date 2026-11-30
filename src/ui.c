@@ -167,10 +167,11 @@ static uint16_t status_color(uint8_t state)
 {
     switch (state) {
     case PS_CHARGE: return th(R_VOLT);
-    case PS_FULL:   return th(R_FULLTX);
+    case PS_FULL:   return th(R_WARN);                  /* DONE: orange on its gray cell */
     case PS_FAULT:  return th(R_BAD);
     case PS_BLEED:  return th(R_INFO);
     case PS_WAIT:   return th(R_WAIT);
+    case PS_REST:   return th(R_TEXT);                  /* white */
     default:        return th(R_WARN);
     }
 }
@@ -210,8 +211,8 @@ static void header(const ui_state_t *s, uint8_t e, char XD *t) REENT
 /* "0.5A", the current a port charges at */
 static void amps1(char XD *t, uint8_t iu) { fmt_a1(t, cal_set_to_ma(iu)); }
 
-/* where the two text fields of a port cell sit, by part: the voltage (1x2), the line under it (1x1) */
-static const CODE struct { uint8_t dx, dy, sy; } FLD[2] = { { UI_CELL_VX, UI_CELL_VY, 2 }, { UI_CELL_IX, UI_CELL_IY, 1 } };
+/* where the two text fields of a port cell sit, by part: the voltage (1x2), the line under it (1x1); both centred in the cell */
+static const CODE struct { uint8_t dy, sy; } FLD[2] = { { UI_CELL_VY, 2 }, { UI_CELL_IY, 1 } };
 
 /* One element of the screen: each branch decides the text t, its colour fg and the box colour bg, and the one put() at the end
  * draws it.  A dot or frame is not text: it is drawn by its branch, which returns. */
@@ -225,9 +226,9 @@ static void element(const ui_state_t *s, uint8_t e) REENT
     k = e - 3; p = k / 3; part = k % 3;
     x = box_x(p % 3); y = cell_y(p);
     st = s->state[p]; off = s->set[p] == PV_OFF;
-    /* a charging cell is green and a bleeding one red, like the full cell's tint: they show from across the room */
-    full = !s->ps && (st == PS_FULL || st == PS_CHARGE || st == PS_BLEED);
-    bg = st == PS_CHARGE ? th(R_GOOD) : st == PS_BLEED ? th(R_BAD) : full ? th(R_FULL) : th(R_BOX);
+    /* a charging cell is green and a bleeding one red: they show from across the room; a done cell stays gray with orange text */
+    full = !s->ps && (st == PS_CHARGE || st == PS_BLEED);
+    bg = st == PS_CHARGE ? th(R_GOOD) : st == PS_BLEED ? th(R_BAD) : th(R_BOX);
     box(3 + p, bg);
     if (s->ps) {                                     /* port settings: the value big, what kind of value small, a frame round the selection */
         uint8_t edit = s->ps == 2 && p == s->sel;
@@ -248,7 +249,7 @@ static void element(const ui_state_t *s, uint8_t e) REENT
         }
     } else if (part == 0) {
         fmt_v2(t, cal_port_mv(s->v[p]));
-        fg = off ? th(R_DIM) : full ? th(R_FULLTX) : th(R_VOLT);
+        fg = off ? th(R_DIM) : th(R_VOLT);
     } else if (part == 1) {
         /* the items of a port take turns, one second each: charging: the measured current, the target; any other state its name; an idle
            port only the target, an OFF one OFF; and last the net count when there is one;
@@ -273,8 +274,12 @@ static void element(const ui_state_t *s, uint8_t e) REENT
         if (changed(e, fg)) lcd_fill(x + UI_DOT_X, y + UI_DOT_Y, UI_DOT_S, UI_DOT_S, fg);
         return;
     }
-    if (put(e, x + FLD[part].dx, y + FLD[part].dy, FLD[part].sy, fg, bg, t) && part == 1 && count) {
-        ux = (uint8_t)(x + FLD[1].dx + slen(t) * 6);                       /* the unit follows the number, then background to the end of the cell */
+    if (full) fg = st == PS_BLEED ? th(R_TEXT) : th(R_FULLTX);   /* text on a tinted cell: black on green, white on red */
+    if (fg == bg) fg = th(R_TEXT);                               /* never in the cell's own colour (red on red) */
+    k = (uint8_t)(slen(t) * 6 + (part == 1 && count ? 12 : 0));  /* the text and its unit, centred together in the cell */
+    k = (uint8_t)((UI_BOX_W - k) / 2);
+    if (put(e, (uint8_t)(x + k), y + FLD[part].dy, FLD[part].sy, fg, bg, t) && part == 1 && count) {
+        ux = (uint8_t)(x + k + slen(t) * 6);                       /* the unit follows the number, then background to the end of the cell */
         lcd_text(ux, y + FLD[1].dy, "MAH", 0, 1, fg, bg);
         ux = (uint8_t)(ux + 12);
         if (ux < x + UI_BOX_W) lcd_fill(ux, y + FLD[1].dy, (uint8_t)(x + UI_BOX_W - ux), 8, bg);
