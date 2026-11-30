@@ -15,22 +15,20 @@
 -->
 <style>
 :root {
-  --bg: #f4f5f7; --card: #ffffff; --line: #dde0e6; --text: #1c2026; --dim: #6a717d;
-  --accent: #2563eb; --good: #15803d; --warn: #b45309; --bad: #c62828; --bad-bg: #fde8e8; --warn-bg: #fdf3e1;
-  --track: #e3e6eb; --spark: #2563eb;
+  /* the VDN site palette, after pidtune.veden.pro: deep violet-dark background, violet primary, pink-red destructive */
+  --bg: #0d0a16; --card: #100d19; --line: #2b2636; --text: #eae7f0; --dim: #9a97a6;
+  --accent: #a855f7; --good: #10b981; --warn: #fbbf24; --bad: #e02268;
+  --bad-bg: rgba(224, 34, 104, .12); --warn-bg: rgba(251, 191, 36, .10);
+  --track: #201c29; --spark: #a855f7;
 }
 @media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) {
-    --bg: #111317; --card: #1a1d23; --line: #2b2f37; --text: #e6e8ec; --dim: #8b929e;
-    --accent: #5b8def; --good: #4ade80; --warn: #fbbf24; --bad: #f87171; --bad-bg: #3a1c1c; --warn-bg: #3a2f17;
-    --track: #2b2f37; --spark: #5b8def;
-  }
+  :root:not([data-theme="light"]) { --bg: #0d0a16; --card: #100d19; --line: #2b2636; --text: #eae7f0; --dim: #9a97a6;
+    --accent: #a855f7; --good: #10b981; --warn: #fbbf24; --bad: #e02268; --bad-bg: rgba(224, 34, 104, .12); --warn-bg: rgba(251, 191, 36, .10);
+    --track: #201c29; --spark: #a855f7; }
 }
-:root[data-theme="dark"] {
-  --bg: #111317; --card: #1a1d23; --line: #2b2f37; --text: #e6e8ec; --dim: #8b929e;
-  --accent: #5b8def; --good: #4ade80; --warn: #fbbf24; --bad: #f87171; --bad-bg: #3a1c1c; --warn-bg: #3a2f17;
-  --track: #2b2f37; --spark: #5b8def;
-}
+:root[data-theme="dark"] { --bg: #0d0a16; --card: #100d19; --line: #2b2636; --text: #eae7f0; --dim: #9a97a6;
+  --accent: #a855f7; --good: #10b981; --warn: #fbbf24; --bad: #e02268; --bad-bg: rgba(224, 34, 104, .12); --warn-bg: rgba(251, 191, 36, .10);
+  --track: #201c29; --spark: #a855f7; }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; }
@@ -139,7 +137,7 @@ dialog .actions { justify-content: flex-end; }
   <h1>OpenWS3</h1>
   <span id="conn">не подключено</span>
   <a id="updChip" class="chip" href="#fwcard" hidden>Доступно обновление</a>
-  <a class="guide" href="https://github.com/thevedenalex/whoopstore/blob/main/GUIDE.md" target="_blank" rel="noopener">Руководство</a>
+  <a class="guide" href="https://github.com/thevedenalex/whoopstor3/blob/main/GUIDE.md" target="_blank" rel="noopener">Руководство</a>
   <button id="bConnect" class="primary">Подключить</button>
   <span class="seg" id="view"><button id="bSimple">Простой</button><button id="bAdv">Расширенный</button></span>
   <button id="bEnter" class="adv fwonly mononly" disabled>Режим разработчика</button>
@@ -173,7 +171,7 @@ dialog .actions { justify-content: flex-end; }
     <ul>
       <li><b>Следите за зарядкой</b> всё время. Никогда не оставляйте её без присмотра и на ночь.</li>
       <li>Заряжайте только банки в хорошем состоянии и выбирайте целевое напряжение для своей банки: 4.35 В — только для high-voltage (HV).</li>
-      <li>Прошивка сделана <b>только для WhoopStor V3</b>. Как пользоваться — в <a href="https://github.com/thevedenalex/whoopstore/blob/main/GUIDE.md" target="_blank" rel="noopener">руководстве</a>.</li>
+      <li>Прошивка сделана <b>только для WhoopStor V3</b>. Как пользоваться — в <a href="https://github.com/thevedenalex/whoopstor3/blob/main/GUIDE.md" target="_blank" rel="noopener">руководстве</a>.</li>
     </ul>
   </section>
   <section class="card welcome">
