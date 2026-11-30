@@ -1,33 +1,35 @@
 <!doctype html>
-<html lang="en">
+<html lang="ru">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>OpenWS3</title>
+<title>OpenWS3 — панель зарядки WhoopStor V3</title>
 <!--
-  OpenWS3 in the browser: a monitor and control panel for the charger (ports, start / stop, charge current and voltage), a firmware
-  updater, and, in the Advanced view, the limiter, the event log and developer mode, which switches every output by hand.
-  Open this file in Chrome or Edge (WebHID); no server, no install.  Windows and macOS need no driver; Linux needs read/write access
-  to /dev/hidraw* (a udev rule, shown on the page).  Protocol: USB.md (commands, telemetry pages 1 to 3).  The updater speaks the
-  chip's USB loader (the same frames as tools/isp.py).  `make` embeds build/fw.bin into build/openws3.html: see tools/bundle.py.
+  OpenWS3 в браузере: монитор и панель управления зарядкой (порты, старт / стоп, ток и напряжение зарядки),
+  обновлятор прошивки, а в расширенном виде — лимитер, журнал событий и режим разработчика с ручным
+  управлением каждым выходом.
+  Откройте файл в Chrome или Edge (WebHID); сервер и установка не нужны. В Windows и macOS драйвер не нужен;
+  в Linux нужен доступ на чтение/запись к /dev/hidraw* (правило udev показано на странице).  Протокол: USB.md
+  (команды, страницы телеметрии 1–3).  Обновлятор говорит с USB-загрузчиком чипа (те же кадры, что и tools/isp.py).
+  `make` встраивает build/fw.bin в build/openws3.html: см. tools/bundle.py.
 -->
 <style>
 :root {
   --bg: #f4f5f7; --card: #ffffff; --line: #dde0e6; --text: #1c2026; --dim: #6a717d;
   --accent: #2563eb; --good: #15803d; --warn: #b45309; --bad: #c62828; --bad-bg: #fde8e8; --warn-bg: #fdf3e1;
-  --track: #e3e6eb; --spark: #2563eb; --discord: #5865f2; --discord-dark: #4752c4;
+  --track: #e3e6eb; --spark: #2563eb;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
     --bg: #111317; --card: #1a1d23; --line: #2b2f37; --text: #e6e8ec; --dim: #8b929e;
     --accent: #5b8def; --good: #4ade80; --warn: #fbbf24; --bad: #f87171; --bad-bg: #3a1c1c; --warn-bg: #3a2f17;
-    --track: #2b2f37; --spark: #5b8def; --discord: #5865f2; --discord-dark: #4752c4;
+    --track: #2b2f37; --spark: #5b8def;
   }
 }
 :root[data-theme="dark"] {
   --bg: #111317; --card: #1a1d23; --line: #2b2f37; --text: #e6e8ec; --dim: #8b929e;
   --accent: #5b8def; --good: #4ade80; --warn: #fbbf24; --bad: #f87171; --bad-bg: #3a1c1c; --warn-bg: #3a2f17;
-  --track: #2b2f37; --spark: #5b8def; --discord: #5865f2; --discord-dark: #4752c4;
+  --track: #2b2f37; --spark: #5b8def;
 }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
@@ -104,13 +106,6 @@ select:disabled { opacity: .45; }
 .form select { width: 100%; padding: 6px 8px; }
 .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; margin-top: 14px; }
 .actions label { color: var(--dim); font-size: 12px; margin-right: 6px; }
-.card.join { border-color: var(--discord); }
-.card.join h2 { color: var(--discord); }
-a.bigbtn { display: inline-block; padding: 12px 24px; border-radius: 8px; background: var(--discord); color: #fff; font-weight: 700;
-  font-size: 16px; text-decoration: none; }
-a.bigbtn:hover { background: var(--discord-dark); }
-header a.disc { color: var(--discord); font-weight: 600; text-decoration: none; padding: 6px 4px; }
-header a.disc:hover { text-decoration: underline; }
 .big { font-size: 22px; font-weight: 600; }
 progress { width: 100%; height: 10px; margin-top: 10px; accent-color: var(--accent); }
 #fwMsg { margin-top: 8px; }
@@ -142,212 +137,213 @@ dialog .actions { justify-content: flex-end; }
 <body>
 <header>
   <h1>OpenWS3</h1>
-  <span id="conn">not connected</span>
-  <a id="updChip" class="chip" href="#fwcard" hidden>Update available</a>
-  <a class="guide" href="https://github.com/openws3/openws3/blob/main/GUIDE.md" target="_blank" rel="noopener">User guide</a>
-  <a class="disc" href="https://discord.gg/n95aNxqCM" target="_blank" rel="noopener">Discord</a>
-  <button id="bConnect" class="primary">Connect</button>
-  <span class="seg" id="view"><button id="bSimple">Simple</button><button id="bAdv">Advanced</button></span>
-  <button id="bEnter" class="adv fwonly mononly" disabled>Enter dev mode</button>
-  <button id="bLeave" class="devonly" disabled>Leave dev mode</button>
-  <button id="bBeep" class="devonly" disabled>Beep</button>
-  <button id="bOff" class="devonly danger" disabled title="Esc">ALL OFF</button>
+  <span id="conn">не подключено</span>
+  <a id="updChip" class="chip" href="#fwcard" hidden>Доступно обновление</a>
+  <a class="guide" href="https://github.com/thevedenalex/openws3/blob/main/GUIDE.md" target="_blank" rel="noopener">Руководство</a>
+  <button id="bConnect" class="primary">Подключить</button>
+  <span class="seg" id="view"><button id="bSimple">Простой</button><button id="bAdv">Расширенный</button></span>
+  <button id="bEnter" class="adv fwonly mononly" disabled>Режим разработчика</button>
+  <button id="bLeave" class="devonly" disabled>Выйти из режима разработчика</button>
+  <button id="bBeep" class="devonly" disabled>Сигнал</button>
+  <button id="bOff" class="devonly danger" disabled title="Esc">ВСЁ ВЫКЛ</button>
 </header>
 <div id="banner"></div>
 <dialog id="updDlg">
-  <h2>Your charger needs an update</h2>
+  <h2>Зарядке нужно обновление</h2>
   <p id="dlgText"></p>
-  <p>Updates fix problems and add features, and the settings and tools on this page expect the newest firmware. It needs no button:
-    keep the cable plugged in until the charger has restarted.</p>
+  <p>Обновления исправляют проблемы и добавляют функции, а настройки и инструменты этой страницы
+    рассчитаны на новейшую прошивку. Кнопка не нужна: держите кабель подключённым, пока зарядка
+    не перезагрузится.</p>
   <div class="actions">
-    <button id="dlgSkip">Not now</button>
-    <button id="dlgStart" hidden>Start charging anyway</button>
-    <button id="dlgGo" class="primary" autofocus>Update now</button>
+    <button id="dlgSkip">Не сейчас</button>
+    <button id="dlgStart" hidden>Начать зарядку всё равно</button>
+    <button id="dlgGo" class="primary" autofocus>Обновить</button>
   </div>
 </dialog>
 <main>
   <section class="card update" id="updCard" hidden>
-    <h2>Firmware update available</h2>
+    <h2>Доступно обновление прошивки</h2>
     <p id="updText"></p>
-    <div class="actions"><button id="bUpdate" class="primary">Update now</button></div>
+    <div class="actions"><button id="bUpdate" class="primary">Обновить</button></div>
   </section>
   <section class="card notice">
-    <h2>Experimental beta firmware</h2>
-    <p>OpenWS3 is early software and testing is still ongoing, so it has not seen every cell, supply and load yet.
-      You are charging lithium cells with it, at your own risk.</p>
+    <h2>Экспериментальная бета-прошивка</h2>
+    <p>OpenWS3 — молодое ПО, испытания продолжаются: она ещё не повидала все банки, блоки питания
+      и нагрузки. Вы заряжаете ею литиевые аккумуляторы на свой страх и риск.</p>
     <ul>
-      <li><b>Supervise the charger</b> the whole time it charges. Never leave it charging unattended or overnight.</li>
-      <li>Charge only cells in good condition, and pick the target voltage for the cell: 4.35 V is for high-voltage (HV) cells only.</li>
-      <li>It is made for the <b>WhoopStor V3</b> charger only. See the <a href="https://github.com/openws3/openws3/blob/main/GUIDE.md" target="_blank" rel="noopener">user guide</a> for how to use it.</li>
+      <li><b>Следите за зарядкой</b> всё время. Никогда не оставляйте её без присмотра и на ночь.</li>
+      <li>Заряжайте только банки в хорошем состоянии и выбирайте целевое напряжение для своей банки: 4.35 В — только для high-voltage (HV).</li>
+      <li>Прошивка сделана <b>только для WhoopStor V3</b>. Как пользоваться — в <a href="https://github.com/thevedenalex/openws3/blob/main/GUIDE.md" target="_blank" rel="noopener">руководстве</a>.</li>
     </ul>
   </section>
-  <section class="card join">
-    <h2>Questions, problems, news</h2>
-    <p>There is a Discord server for OpenWS3: installing it, flashing problems, charging behaviour, bug reports, and word of new releases.
-      It is the quickest place to get an answer, and a report there helps the next person with the same charger.</p>
-    <div class="actions"><a class="bigbtn" href="https://discord.gg/n95aNxqCM" target="_blank" rel="noopener">Join the OpenWS3 Discord</a></div>
+  <section class="card welcome">
+    <h2>Уже установлена OpenWS3?</h2>
+    <p>Подключите зарядку по USB-C, нажмите <b>«Подключить»</b> и выберите <i>OpenWS3</i> в списке.</p>
+    <p id="noHid" class="badge" hidden>Этот браузер не умеет работать с USB: используйте Chrome, Edge или другой браузер на Chromium.</p>
   </section>
   <section class="card welcome">
-    <h2>Already running OpenWS3?</h2>
-    <p>Plug the charger in with USB-C, press <b>Connect</b> and pick <i>OpenWS3</i> in the list.</p>
-    <p id="noHid" class="badge" hidden>This browser cannot talk to USB devices: use Chrome, Edge or another Chromium browser.</p>
-  </section>
-  <section class="card welcome">
-    <h2>Install OpenWS3 on your charger</h2>
+    <h2>Установить OpenWS3 на зарядку</h2>
     <p id="newest" hidden></p>
     <div class="check">
-      <p><b>Before you install, check that this charger is a WhoopStor V3</b> (six ports, a 160 x 80 colour screen, two buttons, USB-C).
-        OpenWS3 is written for that board. On another charger, or another hardware revision, it can drive the power stage wrongly.
-        If you are not sure, do not install it.</p>
-      <p>Installing replaces the firmware now on the charger, and this page does not keep a copy of it. The manufacturer's firmware can be put back later with the vendor's update package. Take all cells out of the charger first.</p>
+      <p><b>Перед установкой убедитесь, что это зарядка WhoopStor V3</b> (шесть портов, цветной экран
+        160 x 80, две кнопки, USB-C). OpenWS3 написана именно под эту плату. На другой зарядке или
+        другой ревизии железа она может неправильно управлять силовой частью.
+        Если не уверены — не устанавливайте.</p>
+      <p>Установка заменяет текущую прошивку зарядки, и эта страница не хранит её копию. Заводскую
+        прошивку позже можно вернуть через пакет обновления производителя. Сначала выньте все банки
+        из зарядки.</p>
     </div>
-    <p>Only the USB-C cable and this page are needed.</p>
+    <p>Нужны только кабель USB-C и эта страница.</p>
     <ol class="steps">
-      <li>Unplug the USB-C cable from the charger.</li>
-      <li>Press and <b>hold the left button</b> (the one for start / stop / current set).</li>
-      <li>Keep holding it and plug the USB-C cable in. The screen stays dark; you can let go.</li>
-      <li>Press the button below and pick the new entry in the list.</li>
+      <li>Отсоедините кабель USB-C от зарядки.</li>
+      <li>Нажмите и <b>удерживайте левую кнопку</b> (старт / стоп / установка тока).</li>
+      <li>Не отпуская её, подключите кабель USB-C. Экран останется тёмным; кнопку можно отпустить.</li>
+      <li>Нажмите кнопку ниже и выберите новое устройство в списке.</li>
     </ol>
-    <div class="actions"><button id="bInstall" class="primary">Select the charger</button></div>
-    <p class="hint">Nothing is changed until you confirm on the next screen. If the list is empty, repeat steps 1 to 3 (hold the button
-      before plugging in, and use a data-capable cable).</p>
+    <div class="actions"><button id="bInstall" class="primary">Выбрать зарядку</button></div>
+    <p class="hint">Ничего не меняется, пока вы не подтвердите на следующем экране. Если список пуст,
+      повторите шаги 1–3 (держите кнопку до подключения и используйте кабель с данными).</p>
     <details>
-      <summary>Linux: no device in the list?</summary>
-      <p>The browser needs access to the device. Once, as root, then replug the unit:</p>
+      <summary>Linux: устройства нет в списке?</summary>
+      <p>Браузеру нужен доступ к устройству. Один раз от root, затем переподключите зарядку:</p>
       <pre>echo 'SUBSYSTEM=="hidraw", ATTRS{idVendor}=="34bf", TAG+="uaccess"' | sudo tee /etc/udev/rules.d/99-openws3.rules
 sudo udevadm control --reload-rules</pre>
     </details>
   </section>
   <section class="card fwonly mononly">
-    <h2>Charger</h2>
+    <h2>Зарядка</h2>
     <div class="kv" id="sum"></div>
     <div class="actions">
-      <button id="bStart" class="primary" disabled>Start charging</button>
-      <button id="bStop" class="danger" disabled>Stop</button>
+      <button id="bStart" class="primary" disabled>Начать зарядку</button>
+      <button id="bStop" class="danger" disabled>Стоп</button>
     </div>
-    <p class="hint">Esc stops charging.</p>
+    <p class="hint">Esc останавливает зарядку.</p>
   </section>
   <section class="card fwonly mononly">
     <details>
-      <summary>Settings</summary>
-      <h3>Charging</h3>
+      <summary>Настройки</summary>
+      <h3>Зарядка</h3>
       <div class="form">
-        <div><label for="sI">Charge current</label><select id="sI" disabled></select></div>
-        <div><label for="sV">Target voltage</label><select id="sV" disabled></select></div>
+        <div><label for="sI">Ток зарядки</label><select id="sI" disabled></select></div>
+        <div><label for="sV">Целевое напряжение</label><select id="sV" disabled></select></div>
       </div>
-      <h3>Limits</h3>
+      <h3>Лимиты</h3>
       <div class="form" id="gLimits"></div>
-      <h3>Preferences</h3>
+      <h3>Настройки устройства</h3>
       <div class="form" id="gPrefs"></div>
-      <p class="hint">The unit's menu items, saved and applied at once. Current and voltage can only be changed while the charger is stopped, and
-        nothing while a menu or another screen is open on the unit. The storage voltages leave a cell at about half charge for long-term storage.</p>
+      <p class="hint">Пункты меню устройства, сохраняются и применяются сразу. Ток и напряжение можно
+        менять только когда зарядка остановлена, а при открытом меню или другом экране на устройстве —
+        ничего. Напряжения хранения оставляют банку примерно наполовину заряженной для долгого хранения.</p>
     </details>
   </section>
   <section class="card adv fwonly">
-    <h2>Supply and inputs</h2>
+    <h2>Питание и входы</h2>
     <div class="kv" id="inputs"></div>
   </section>
   <div class="row2 adv fwonly mononly">
     <section class="card">
-      <h2>Charger</h2>
+      <h2>Зарядка</h2>
       <div class="kv" id="charger"></div>
     </section>
     <section class="card">
-      <h2>Limits</h2>
+      <h2>Лимиты</h2>
       <div class="kv" id="limits"></div>
     </section>
   </div>
   <section class="card adv fwonly mononly">
-    <h2>Setpoints</h2>
+    <h2>Уставки</h2>
     <div class="kv" id="setpoints"></div>
-    <p class="hint">What the charger regulates to: the cell target voltage, the rail it holds for that target, the charge current
-      setting. Each port shows its own current setpoint while it charges and whether
-      the limiter holds it below that.</p>
+    <p class="hint">К чему зарядка регулирует: целевое напряжение банки, шина, которую она держит для
+      этой цели, установка тока зарядки. Каждый порт показывает свою уставку тока во время зарядки и
+      то, держит ли его лимитер ниже неё.</p>
   </section>
   <div class="row2 devonly fwonly">
     <section class="card">
-      <h2>Rail</h2>
+      <h2>Шина</h2>
       <div class="ctl">
-        <span class="seg"><button id="mPI" class="on">Regulated</button><button id="mRaw">Raw duty</button></span>
+        <span class="seg"><button id="mPI" class="on">Регулируемый</button><button id="mRaw">Сырой duty</button></span>
         <span class="applied" id="aRail"></span>
       </div>
-      <div class="ctl" id="cSet"><label>setpoint</label><input type="range" id="rSet" min="3000" max="3972"><input type="number" id="nSet" min="0" max="3972"><span class="num" id="vSet"></span></div>
-      <div class="ctl" id="cRaw" hidden><label>duty</label><input type="range" id="rRaw" min="0" max="400"><input type="number" id="nRaw" min="0" max="400"></div>
-      <p class="hint">Regulated: the firmware's PI loop holds the rail at the setpoint (vu, 1.0986 mV each, at most 3972 = 4.35 V). Raw duty: the
-        PWM as given; a higher duty means a lower rail, and only the rail over-voltage cut stops it going too high.</p>
+      <div class="ctl" id="cSet"><label>уставка</label><input type="range" id="rSet" min="3000" max="3972"><input type="number" id="nSet" min="0" max="3972"><span class="num" id="vSet"></span></div>
+      <div class="ctl" id="cRaw" hidden><label>заполнение</label><input type="range" id="rRaw" min="0" max="400"><input type="number" id="nRaw" min="0" max="400"></div>
+      <p class="hint">Регулируемый: PI-контур прошивки держит шину на уставке (vu, по 1.0986 мВ, не выше 3972 = 4.35 В). Сырой duty:
+        PWM как есть; большее заполнение — ниже шина, и её останавливает только отсечка по перенапряжению шины.</p>
     </section>
     <section class="card">
-      <h2>Enables</h2>
+      <h2>Разрешения</h2>
       <div class="toggles" id="flags"></div>
-      <p class="hint">Input profile: switching it off can pull the input below its minimum (seen on a 5 V supply), which holds the
-        port outputs off. The fan also runs whenever the board is warm. The main power enable is not offered (it would cut the unit's own
-        supply). Port outputs stay off without the global enable.</p>
+      <p class="hint">Профиль входа: его отключение может просадить вход ниже минимума (заметно на 5 В
+        БП), и выходы портов отключатся. Вентилятор также крутится, когда плата тёплая. Общего
+        силового разрешения здесь нет (оно обесточило бы само устройство). Без глобального разрешения
+        выходы портов выключены.</p>
     </section>
   </div>
   <section class="card fwonly">
-    <h2>Ports</h2>
+    <h2>Порты</h2>
     <div class="ports" id="ports"></div>
-    <p class="hint mononly">Voltage and current of each port. The plot shows the current over the last 10 s. Each port's current:
-      auto follows the charge current setting, off leaves the port out of the run (not while charging).</p>
-    <p class="hint adv mononly">While charging, each port also shows its current setpoint and whether the limiter holds it below that
-      (waiting: no current until there is room).</p>
-    <p class="hint devonly">PWM 0..400 per port; BLEED switches the port to its discharge path. A port above 4.40 V or 2.8 A is cut by the
-      firmware until it is set to 0 and the bleed switch off. The plot shows the current over the last 10 s.</p>
+    <p class="hint mononly">Напряжение и ток каждого порта. На графике — ток за последние 10 с. Ток
+      каждого порта: auto следует общей установке тока, off исключает порт из цикла (не во время зарядки).</p>
+    <p class="hint adv mononly">Во время зарядки каждый порт также показывает свою уставку тока и то,
+      держит ли его лимитер ниже неё (ожидание: тока нет, пока нет места).</p>
+    <p class="hint devonly">PWM 0..400 на порт; BLEED переключает порт на путь разряда. Порт выше
+      4.40 В или 2.8 А отсекается прошивкой, пока его не выставить в 0 и не выключить ключ разряда.
+      На графике — ток за последние 10 с.</p>
   </section>
   <section class="card adv fwonly mononly">
-    <h2>Events</h2>
+    <h2>События</h2>
     <ol id="log"></ol>
   </section>
   <section class="card fwcard" id="fwcard">
-    <h2>Firmware</h2>
+    <h2>Прошивка</h2>
     <div class="kv wide" id="fwKv"></div>
     <div class="actions" style="margin-top:10px">
-      <button id="bFlash" class="primary" disabled>Install firmware</button>
-      <button id="bCheck" disabled>Check the unit</button>
-      <button id="bFile" class="adv">Use another file…</button><input type="file" id="fFile" accept=".bin" hidden>
-      <button id="bLoader" hidden>Select the unit…</button>
+      <button id="bFlash" class="primary" disabled>Установить прошивку</button>
+      <button id="bCheck" disabled>Проверить устройство</button>
+      <button id="bFile" class="adv">Другой файл…</button><input type="file" id="fFile" accept=".bin" hidden>
+      <button id="bLoader" hidden>Выбрать устройство…</button>
     </div>
     <progress id="fwProg" max="100" value="0" hidden></progress>
     <div id="fwMsg" class="hint"></div>
-    <p class="hint">A running OpenWS3 restarts into its loader by itself, takes the new firmware and starts again (not while charging).
-      Do not unplug the charger meanwhile. If an update is ever interrupted, hold the left button while plugging in USB-C and install again.
-      "Check the unit" only reads: it restarts the charger into its loader, reports the chip and the area it keeps its settings in, and
-      starts the firmware again.</p>
+    <p class="hint">Работающая OpenWS3 сама перезагружается в загрузчик, принимает новую прошивку и
+      стартует снова (не во время зарядки). Не отсоединяйте зарядку в этот момент. Если обновление
+      прервалось — зажмите левую кнопку при подключении USB-C и установите заново.
+      «Проверить устройство» только читает: перезагружает зарядку в загрузчик, сообщает о чипе и
+      области настроек и запускает прошивку снова.</p>
   </section>
 </main>
 <script>
 'use strict';
-const VID = 0x34bf, PID = 0x1004;                   // the firmware; the chip's loader has the same vendor id and another product id
-const BUNDLED = null;                                // { major, minor, pre, build, dirty, built, size, sha256, data (base64) } in the file made by tools/bundle.py
-const V = 4.5 / 4096, A = 1 / 68.25;                 // readings -> volts / amps (vu, iu: src/adc.h)
-const NET_PER_MAH = 873600;                          // page 4: the net charge in 1/16 iu of 4.5 ms passes (USB.md)
+const VID = 0x34bf, PID = 0x1004;                   // прошивка; загрузчик чипа — с тем же vendor id и другим product id
+const BUNDLED = null;                                // { major, minor, pre, build, dirty, built, size, sha256, data (base64) } в файле из tools/bundle.py
+const V = 4.5 / 4096, A = 1 / 68.25;                 // показания -> вольты / амперы (vu, iu: src/adc.h)
+const NET_PER_MAH = 873600;                          // страница 4: заряд в 1/16 iu за такты 4.5 мс (USB.md)
 const vccOf = bandgap => bandgap ? 1.19 * 4096 / bandgap : 0;
-const BG_NOM = 1071;                                // the bandgap count the voltage scales were made at: an input count x BG_NOM / bandgap = its reading
-const rd = (raw, bg) => bg ? raw * BG_NOM / bg : raw;       // the input voltage only; every other channel is a plain count
-const vinV = r => (r + 1) * 0.4 / 61;                // a VIN reading in volts (cal.c)
-const vminV = v => v <= 200 ? v * 0.05 : 10 + (v - 200) * 0.5;   // MIN IN VOLTS setting in volts (limits.h VMIN_MV)
+const BG_NOM = 1071;                                // счёт bandgap, на котором сделаны шкалы: показание входа = счёт x BG_NOM / bandgap
+const rd = (raw, bg) => bg ? raw * BG_NOM / bg : raw;       // только входное напряжение; остальные каналы — обычный счёт
+const vinV = r => (r + 1) * 0.4 / 61;                // показание VIN в вольтах (cal.c)
+const vminV = v => v <= 200 ? v * 0.05 : 10 + (v - 200) * 0.5;   // настройка MIN IN VOLTS в вольтах (limits.h VMIN_MV)
 const CMD = { STOP: 1, START: 2, SET_CURRENT: 3, SET_VOLTAGE: 4, ISP: 6, DEV_ENTER: 7, DEV_SET: 8, DEV_LEAVE: 9, PORT_VALUE: 10, SET_ITEM: 11 };   // USB.md
 const DF = { GLOBAL: 1, FAN: 2, PROFILE: 4, BEEP: 8, RAW: 16 };
 const SCR_DEV = 14;
-const SEND_EVERY = 10;                               // telemetry reports (10 ms each) between commands: the firmware's watchdog is 0.5 s
-const HIST = 500;                                    // plot samples (page 3 every 20 ms: 10 s)
-const SESSION = 1 + Math.floor(Math.random() * 255);    // developer mode obeys only the host that entered it
-const STOP = { 1: 'input low', 2: 'VCC low', 3: 'rail', 4: 'user', 5: 'minimum input voltage' };
+const SEND_EVERY = 10;                               // отчётов телеметрии (по 10 мс) между командами: сторожевой таймер прошивки 0.5 с
+const HIST = 500;                                    // точек графика (страница 3 каждые 20 мс: 10 с)
+const SESSION = 1 + Math.floor(Math.random() * 255);    // режим разработчика слушает только хост, который его открыл
+const STOP = { 1: 'низкое входное', 2: 'низкий VCC', 3: 'шина', 4: 'пользователь', 5: 'минимальное входное напряжение' };
 const STATE = ['IDLE', 'PROBE', 'CHARGE', 'REST', 'DONE', 'BLEED', 'FAULT', 'WAIT'];
-const STATE_TXT = ['Idle', 'Checking', 'Charging', 'Resting', 'Done', 'Discharging', 'Fault', 'Waiting'];   // the simple view
-const VOLTS = ['4.20 V', '4.35 V', '3.80 V storage', '3.85 V storage'];
-const PHASE = { 1: 'waiting for the rail', 2: 'splash', 3: 'VCC check', 4: 'rail self-test', 5: 'input check', 7: 'running', 128: 'FATAL ERROR' };
-const LMODE = ['equal', 'CH1 first', 'high V first'];
-const P_NONE = 10000;                                // page 2: budget value meaning "no limit"
+const STATE_TXT = ['Простой', 'Проверка', 'Зарядка', 'Отдых', 'Готово', 'Разряд', 'Ошибка', 'Ожидание'];   // простой вид
+const VOLTS = ['4.20 В', '4.35 В', '3.80 В хранение', '3.85 В хранение'];
+const PHASE = { 1: 'ожидание шины', 2: 'заставка', 3: 'проверка VCC', 4: 'самотест шины', 5: 'проверка входа', 7: 'работа', 128: 'ФАТАЛЬНАЯ ОШИБКА' };
+const LMODE = ['поровну', 'CH1 первый', 'сначала высокое V'];
+const P_NONE = 10000;                                // страница 2: значение бюджета «без лимита»
 
 let dev = null, kind = '', fw = null, busy = false, pickLoader = null, p1 = null, p2 = null, p3 = null, p4 = null, out = null;
-const events = [];                                   // the monitor's log, newest first
+const events = [];                                   // журнал монитора, новые сверху
 let nrx = 0, lastRx = 0, sending = false, dirty = false, beep = 0, seq = 1, msg = '', reopening = false, leaving = false, entering = false;
 const hist = [...Array(6)].map(() => []);
 const $ = id => document.getElementById(id);
-const six = f => [0, 1, 2, 3, 4, 5].map(f);          // one value per port
+const six = f => [0, 1, 2, 3, 4, 5].map(f);          // по значению на порт
 
-/* ---- telemetry ---- */
+/* ---- телеметрия ---- */
 function parse(dv) {
   const r = new Uint8Array(dv.buffer, dv.byteOffset, dv.byteLength);
   if (r.length !== 64 || r[0] !== 0x57 || r[1] !== 0x33 || !r[2] || r[2] !== r[63]) return;
@@ -374,45 +370,45 @@ function parse(dv) {
            railDuty: u16(52), sw: r[54], flags: r[55], b1: r[56] & 1, b2: (r[56] >> 1) & 1, strap: (r[56] >> 2) & 1,
            watchdog: r[57] & 1, supplyStop: (r[57] >> 1) & 1, trip: r[58], setpoint: u16(59) };
     plot(p3.i);
-    if (entering && inDev()) { entering = false; startOutputs(); }   // only after our own Enter: never take over another host's session
+    if (entering && inDev()) { entering = false; startOutputs(); }   // только после нашего Enter: не перехватываем чужую сессию
   } else if (r[3] === 4) {
     p4 = { net: six(k => (u32(8 + 4 * k) | 0) / NET_PER_MAH), vStart: six(k => u16(32 + 2 * k) * V), est: six(k => r[44 + k]) };
   }
 }
 const inDev = () => p1 && p1.screen === SCR_DEV;
 
-function logChanges(a, b) {                          // normal mode: what changed between two page 1 reports
+function logChanges(a, b) {                          // обычный режим: что изменилось между двумя отчётами страницы 1
   const add = text => { events.unshift({ ms: b.ms, text }); if (events.length > 200) events.pop(); };
-  if (a.run !== b.run) add(b.run ? 'charging started' : 'charging stopped');
+  if (a.run !== b.run) add(b.run ? 'зарядка началась' : 'зарядка остановлена');
   for (let k = 0; k < 6; k++) if (a.state[k] !== b.state[k]) add(`P${k + 1}  ${STATE[a.state[k]]} → ${STATE[b.state[k]]}`);
-  if (a.evSeq !== b.evSeq) add(b.evCode === 1 ? `P${b.evPort + 1} done` : b.evCode === 2 ? `P${b.evPort + 1} FAULT` :
-                               b.evCode === 3 ? 'stopped: ' + (STOP[b.evPort] || b.evPort) : 'event ' + b.evCode);
-  if (a.phase !== b.phase) add('phase: ' + (PHASE[b.phase] || b.phase));
+  if (a.evSeq !== b.evSeq) add(b.evCode === 1 ? `P${b.evPort + 1} готово` : b.evCode === 2 ? `P${b.evPort + 1} ОШИБКА` :
+                               b.evCode === 3 ? 'остановка: ' + (STOP[b.evPort] || b.evPort) : 'событие ' + b.evCode);
+  if (a.phase !== b.phase) add('фаза: ' + (PHASE[b.phase] || b.phase));
 }
 
 function onReport(e) {
   lastRx = performance.now();
   parse(e.data);
-  if (out && p1 && p1.cmdSeq === seq && p1.cmdRes !== 0) { out = null; msg = 'Another program took over developer mode.'; syncControls(); }
+  if (out && p1 && p1.cmdSeq === seq && p1.cmdRes !== 0) { out = null; msg = 'Другая программа перехватила режим разработчика.'; syncControls(); }
   if (p1 && !inDev()) {
-    if (out && !leaving) msg = 'The unit left developer mode (both buttons held on the unit?).';
+    if (out && !leaving) msg = 'Устройство вышло из режима разработчика (обе кнопки удержаны на нём?).';
     out = null; leaving = false; syncControls();
   }
-  if (out && (dirty || ++nrx % SEND_EVERY === 0)) sendOutputs();   // driven by the telemetry, not a timer: background tabs keep it going
+  if (out && (dirty || ++nrx % SEND_EVERY === 0)) sendOutputs();   // по телеметрии, не по таймеру: работает и в фоновых вкладках
 }
 
-/* ---- commands ---- */
+/* ---- команды ---- */
 async function sendRaw(bytes) {
   const b = new Uint8Array(64); b.set(bytes);
   await dev.sendReport(0, b);
 }
-function command(c, arg = 0, extra = []) {           // resolves with the result code once page 1 acknowledges it; extra: bytes 3..
+function command(c, arg = 0, extra = []) {           // результат, когда страница 1 его подтвердит; extra: байты 3..
   seq = seq % 254 + 1;
   const s = seq, t0 = performance.now();
   return sendRaw([c, arg, s, ...extra]).then(() => new Promise((ok, fail) => {
     const tick = () => {
       if (p1 && p1.cmdSeq === s) return ok(p1.cmdRes);
-      if (performance.now() - t0 > 2000) return fail(new Error('command ' + c + ' not acknowledged'));
+      if (performance.now() - t0 > 2000) return fail(new Error('команда ' + c + ' не подтверждена'));
       setTimeout(tick, 20);
     };
     tick();
@@ -426,13 +422,13 @@ async function sendOutputs() {
   for (const d of out.duty) b.push(d >> 8, d & 255);
   b.push(SESSION);
   if (beep > 0) beep--;
-  try { await sendRaw(b); } catch (e) { msg = 'send failed: ' + e.message; }
+  try { await sendRaw(b); } catch (e) { msg = 'отправка не удалась: ' + e.message; }
   sending = false;
 }
 
-/* ---- the outputs we ask for ---- */
-function startOutputs() {                            // everything off, the rail where the firmware has it
-  out = { duty: six(() => 0), sw: 0, flags: p3.flags & DF.PROFILE, setpoint: p3.setpoint, raw: p3.railDuty };   // the profile pin as it is: the input depends on it
+/* ---- запрашиваемые выходы ---- */
+function startOutputs() {                            // всё выключено, шина там, где её держит прошивка
+  out = { duty: six(() => 0), sw: 0, flags: p3.flags & DF.PROFILE, setpoint: p3.setpoint, raw: p3.railDuty };   // вывод профиля как есть: от него зависит вход
   msg = ''; syncControls();
 }
 function allOff() {
@@ -441,22 +437,22 @@ function allOff() {
 }
 const clamp = (v, hi) => Math.max(0, Math.min(hi, Math.round(+v || 0)));
 
-/* ---- connection ---- */
-const verText = (major, minor, pre, build, dirty) => `${major}.${minor}${pre ? '-beta.' + pre : ''} (build ${build.toString(16).padStart(8, '0')}${dirty ? '+' : ''})`;
+/* ---- соединение ---- */
+const verText = (major, minor, pre, build, dirty) => `${major}.${minor}${pre ? '-beta.' + pre : ''} (сборка ${build.toString(16).padStart(8, '0')}${dirty ? '+' : ''})`;
 const installed = () => !(p1 && p1.ver && p2 && !inDev()) ? '' :
-  p2.build ? verText(p1.ver >> 4, p1.ver & 15, p2.pre, p2.build, p2.dirty) : (p1.ver >> 4) + '.' + (p1.ver & 15) + ' (an earlier build)';
-/* the newest firmware is the one inside this page: the page is published with every release */
+  p2.build ? verText(p1.ver >> 4, p1.ver & 15, p2.pre, p2.build, p2.dirty) : (p1.ver >> 4) + '.' + (p1.ver & 15) + ' (более ранняя сборка)';
+/* новейшая прошивка — та, что внутри этой страницы: страница публикуется с каждым релизом */
 const bundledText = () => BUNDLED ? verText(BUNDLED.major, BUNDLED.minor, BUNDLED.pre, BUNDLED.build, BUNDLED.dirty) : '';
-const rel = (major, minor, pre) => (major * 1000 + minor) * 1000 + (pre || 999);   // a final release (pre 0) is newer than its betas
-const fwState = () => {                              // 'update', 'same', 'other' (same release, another build), 'newer' or '' (not known)
+const rel = (major, minor, pre) => (major * 1000 + minor) * 1000 + (pre || 999);   // финальный релиз (pre 0) новее своих бет
+const fwState = () => {                              // 'update', 'same', 'other' (тот же релиз, другая сборка), 'newer' или '' (неизвестно)
   if (!BUNDLED || kind !== 'fw' || !p1 || !p2 || inDev()) return '';
-  if (!p1.ver || !p2.build) return 'update';         // an earlier OpenWS3 that does not report its version / build
+  if (!p1.ver || !p2.build) return 'update';         // ранняя OpenWS3, не отдающая версию / сборку
   const a = rel(p1.ver >> 4, p1.ver & 15, p2.pre), b = rel(BUNDLED.major, BUNDLED.minor, BUNDLED.pre);
   return a < b ? 'update' : a > b ? 'newer' : p2.build === BUNDLED.build && p2.dirty === BUNDLED.dirty ? 'same' : 'other';
 };
-let updAsked = false, updSkipped = false;           // this connection: the update popup was shown / the user chose to go on without updating
+let updAsked = false, updSkipped = false;           // это соединение: попап показан / пользователь решил продолжить без обновления
 const updAsk = (start) => {
-  $('dlgText').textContent = 'It runs ' + (installed() || 'an earlier OpenWS3') + ', the newest is ' + bundledText() + '.' + (p1.run ? ' Stop charging first: it cannot be updated while it charges.' : '');
+  $('dlgText').textContent = 'Стоит ' + (installed() || 'ранняя OpenWS3') + ', новейшая — ' + bundledText() + '.' + (p1.run ? ' Сначала остановите зарядку: обновлять во время зарядки нельзя.' : '');
   $('dlgGo').disabled = !!p1.run; $('dlgStart').hidden = !start;
   if (!$('updDlg').open) $('updDlg').showModal();
 };
@@ -470,67 +466,67 @@ async function connect(d) {
   p1 = p2 = p3 = p4 = out = null; ispRx.length = 0; updAsked = updSkipped = false;
   dev.addEventListener('inputreport', kind === 'fw' ? onReport : ispOnReport);
   lastRx = performance.now();
-  $('conn').textContent = 'connected: ' + (dev.productName || 'OpenWS3');
+  $('conn').textContent = 'подключено: ' + (dev.productName || 'OpenWS3');
   fwShow();
 }
 function disconnected() {
   dev = null; kind = ''; p1 = p2 = p3 = p4 = out = null; syncControls(); fwShow();
 }
-async function reopen() {                            // the telemetry stopped (a long-lived handle can wedge after an OUT report)
+async function reopen() {                            // телеметрия пропала (долгоживущий хендл клинит после OUT-отчёта)
   if (reopening || !dev) return;
   reopening = true;
-  try { await dev.close(); await dev.open(); lastRx = performance.now(); } catch (e) { msg = 'reconnect failed: ' + e.message; }
+  try { await dev.close(); await dev.open(); lastRx = performance.now(); } catch (e) { msg = 'переподключение не удалось: ' + e.message; }
   reopening = false;
 }
-async function waitFor(match, ms) {                  // a granted device that shows up within ms
+async function waitFor(match, ms) {                  // разрешённое устройство, появившееся за ms
   for (const end = performance.now() + ms; performance.now() < end; await sleep(250)) {
     const d = (await navigator.hid.getDevices()).find(match);
     if (d) return d;
   }
 }
-async function restartIntoLoader() {                // the running firmware reboots into the chip's loader (no button); the loader device, if it shows up
-  fwStatus('Restarting the unit into its loader…');
+async function restartIntoLoader() {                // работающая прошивка перезагружается в загрузчик чипа (без кнопки); устройство-загрузчик, если появилось
+  fwStatus('Перезапуск устройства в загрузчик…');
   await sendRaw([CMD.ISP, 0, 0]).catch(() => {});
   return waitFor(isLoader, 8000);
 }
-async function reconnectToFirmware(done) {          // after the loader has started the firmware again
+async function reconnectToFirmware(done) {          // после того как загрузчик снова запустил прошивку
   const d = await waitFor(isFw, 10000);
-  if (d) { await connect(d); fwStatus('Done: ' + done); }
-  else { disconnected(); fwStatus('Done. Press Connect to reconnect to the unit.'); }
+  if (d) { await connect(d); fwStatus('Готово: ' + done); }
+  else { disconnected(); fwStatus('Готово. Нажмите «Подключить», чтобы соединиться с устройством снова.'); }
 }
 const isFw = d => d.vendorId === VID && d.productId === PID, isLoader = d => d.vendorId === VID && d.productId !== PID;
 $('bConnect').onclick = $('bInstall').onclick = async () => {
-  if (!('hid' in navigator)) { msg = 'This browser has no WebHID: use Chrome or Edge.'; return; }
+  if (!('hid' in navigator)) { msg = 'В этом браузере нет WebHID: используйте Chrome или Edge.'; return; }
   try {
     const [d] = await navigator.hid.requestDevice({ filters: [{ vendorId: VID }] });
     if (d) await connect(d);
-  } catch (e) { msg = 'connect failed: ' + e.message; }
+  } catch (e) { msg = 'подключение не удалось: ' + e.message; }
 };
 $('bEnter').onclick = async () => {
   try {
     leaving = false;
     const res = await command(CMD.DEV_ENTER, SESSION);
     entering = res === 0;
-    msg = res === 0 ? '' : 'Refused: the unit is charging, or another program drives developer mode.';
+    msg = res === 0 ? '' : 'Отказано: устройство заряжает, или режим разработчика держит другая программа.';
   } catch (e) { msg = e.message; }
 };
 $('bLeave').onclick = async () => { out = null; leaving = true; syncControls(); try { await command(CMD.DEV_LEAVE); } catch (e) { msg = e.message; leaving = false; } };
 $('bOff').onclick = allOff;
 $('bStart').onclick = async () => {
-  if (fwState() === 'update' && !updSkipped) return updAsk(true);     // charging on old firmware: ask once more
-  try { msg = await command(CMD.START) === 0 ? '' : 'Start refused: a supervisor stop is active (input, VCC or rail).'; } catch (e) { msg = e.message; }
+  if (fwState() === 'update' && !updSkipped) return updAsk(true);     // зарядка на старой прошивке: ещё раз спросить
+  try { msg = await command(CMD.START) === 0 ? '' : 'Старт отклонён: активен стоп супервизора (вход, VCC или шина).'; } catch (e) { msg = e.message; }
 };
 $('bStop').onclick = async () => { try { await command(CMD.STOP); msg = ''; } catch (e) { msg = e.message; } };
 $('bBeep').onclick = () => { beep = 3; dirty = true; };
 addEventListener('keydown', e => { if (e.key === 'Escape') { if (inDev()) allOff(); else if (p1 && p1.run) command(CMD.STOP).catch(() => {}); } });
-addEventListener('pagehide', () => { if (dev && out) sendRaw([CMD.DEV_LEAVE, 0, 0]); });   // best effort; the watchdog covers the rest
+addEventListener('pagehide', () => { if (dev && out) sendRaw([CMD.DEV_LEAVE, 0, 0]); });   // по возможности; остальное накрывает сторожевой таймер
 setInterval(() => { if (dev && kind === 'fw' && performance.now() - lastRx > 1500) reopen(); }, 500);
 if ('hid' in navigator) {
   navigator.hid.addEventListener('disconnect', e => { if (e.device === dev) disconnected(); });
   navigator.hid.getDevices().then(ds => { const d = ds.find(isFw) || ds.find(isLoader); if (d) connect(d); });
 } else $('noHid').hidden = false;
 
-/* ---- views ---- */
+/* ---- виды ---- */
 let adv = false;
 try { adv = localStorage.getItem('openws3.view') === 'adv'; } catch (e) {}
 function setView(a) {
@@ -540,32 +536,32 @@ function setView(a) {
 $('bSimple').onclick = () => setView(false);
 $('bAdv').onclick = () => setView(true);
 
-/* ---- charge settings ---- */
+/* ---- настройки зарядки ---- */
 const selI = $('sI'), selV = $('sV');
-for (let n = 3; n <= 13; n++) selI.add(new Option((n / 10).toFixed(1) + ' A', 7 * n));
+for (let n = 3; n <= 13; n++) selI.add(new Option((n / 10).toFixed(1) + ' А', 7 * n));
 VOLTS.forEach((t, n) => selV.add(new Option(t, n)));
 const setting = (sel, cmd) => sel.onchange = async () => {
-  try { msg = await command(cmd, +sel.value) === 0 ? '' : 'Refused: stop charging first.'; } catch (e) { msg = e.message; }
+  try { msg = await command(cmd, +sel.value) === 0 ? '' : 'Отказано: сначала остановите зарядку.'; } catch (e) { msg = e.message; }
 };
 setting(selI, CMD.SET_CURRENT); setting(selV, CMD.SET_VOLTAGE);
 
-/* ---- menu settings (USB.md, command 11): the value is the raw setting byte, the options are the steps of the menu ---- */
+/* ---- настройки меню (USB.md, команда 11): значение — сырой байт настройки, варианты — шаги меню ---- */
 const steps = (from, to, step) => { const a = []; for (let v = from; v <= to; v += step(v)) a.push(v); return a; };
-const ILIMS = [0, ...steps(5, 100, v => v < 30 ? 1 : 5)];                          // 0.5 .. 3.0 A by 0.1 A, then by 0.5 A to 10 A
-const VMINS = [0, ...steps(96, 230, v => v < 100 ? 1 : v < 120 ? 2 : v < 200 ? 10 : 1)];   // 4.80 .. 5.00 V by 0.05 V, .. 6 V by 0.1 V, then by 0.5 V to 25 V
+const ILIMS = [0, ...steps(5, 100, v => v < 30 ? 1 : 5)];                          // 0.5 .. 3.0 А по 0.1 А, далее по 0.5 А до 10 А
+const VMINS = [0, ...steps(96, 230, v => v < 100 ? 1 : v < 120 ? 2 : v < 200 ? 10 : 1)];   // 4.80 .. 5.00 В по 0.05 В, .. 6 В по 0.1 В, далее по 0.5 В до 25 В
 const SETTINGS = [
-  ['Max input current', 'gLimits', 0, 'ilim', ILIMS.map(v => [v, v ? (v / 10).toFixed(1) + ' A' : 'off'])],
-  ['Min input voltage', 'gLimits', 1, 'vmin', VMINS.map(v => [v, v ? vminV(v).toFixed(2) + ' V' : 'off'])],
-  ['Below min', 'gLimits', 2, 'vcut', [[0, 'limit'], [1, 'stop run']]],
-  ['Regulation', 'gLimits', 3, 'lmode', LMODE.map((t, n) => [n, t])],
-  ['Sound', 'gPrefs', 4, 'sound', [[1, 'on'], [0, 'off']]],
-  ['USB power', 'gPrefs', 6, 'usbOff', [[0, 'on'], [1, 'disabled']]],
-  ['Theme', 'gPrefs', 5, 'theme', ['classic', 'calm', 'amber', 'high contrast'].map((t, n) => [n, t])],
+  ['Макс. ток входа', 'gLimits', 0, 'ilim', ILIMS.map(v => [v, v ? (v / 10).toFixed(1) + ' А' : 'выкл'])],
+  ['Мин. напряжение входа', 'gLimits', 1, 'vmin', VMINS.map(v => [v, v ? vminV(v).toFixed(2) + ' В' : 'выкл'])],
+  ['Ниже минимума', 'gLimits', 2, 'vcut', [[0, 'ограничение'], [1, 'стоп цикла']]],
+  ['Регулирование', 'gLimits', 3, 'lmode', LMODE.map((t, n) => [n, t])],
+  ['Звук', 'gPrefs', 4, 'sound', [[1, 'вкл'], [0, 'выкл']]],
+  ['Питание по USB', 'gPrefs', 6, 'usbOff', [[0, 'вкл'], [1, 'отключено']]],
+  ['Тема', 'gPrefs', 5, 'theme', ['классика', 'спокойная', 'янтарь', 'высокий контраст', 'неон'].map((t, n) => [n, t])],
 ].map(([name, group, item, key, opts]) => {
   const label = document.createElement('div'), sel = document.createElement('select');
   opts.forEach(([v, t]) => sel.add(new Option(t, v)));
   sel.onchange = async () => {
-    try { msg = await command(CMD.SET_ITEM, item, [+sel.value]) === 0 ? '' : 'Refused: close the menu on the unit first.'; } catch (e) { msg = e.message; }
+    try { msg = await command(CMD.SET_ITEM, item, [+sel.value]) === 0 ? '' : 'Отказано: сначала закройте меню на устройстве.'; } catch (e) { msg = e.message; }
   };
   label.innerHTML = `<label>${name}</label>`;
   label.append(sel);
@@ -573,14 +569,14 @@ const SETTINGS = [
   return { sel, key };
 });
 
-/* ---- firmware update: the chip's USB loader (frames as in tools/isp.py) ---- */
-const ispRx = [];                                    // loader reports not yet read
+/* ---- обновление прошивки: USB-загрузчик чипа (кадры как в tools/isp.py) ---- */
+const ispRx = [];                                    // отчёты загрузчика, ещё не прочитанные
 let ispWake = null;
 function ispOnReport(e) {
   ispRx.push(new Uint8Array(e.data.buffer.slice(e.data.byteOffset, e.data.byteOffset + e.data.byteLength)));
   if (ispWake) ispWake();
 }
-function ispFrame(cmd, data = []) {                  // 46 B9 6A, length, cmd + data, 16-bit sum from the 6A on, 16
+function ispFrame(cmd, data = []) {                  // 46 B9 6A, длина, cmd + данные, 16-битная сумма от 6A, 16
   const body = [cmd, ...data], total = 3 + body.length + 2 + 1;
   const sum = (0x6a + (total >> 8) + (total & 255) + body.reduce((a, b) => a + b, 0)) & 0xffff;
   return Uint8Array.from([0x46, 0xb9, 0x6a, total >> 8, total & 255, ...body, sum >> 8, sum & 255, 0x16]);
@@ -592,7 +588,7 @@ async function ispSend(frame) {
     await dev.sendReport(0, r);
   }
 }
-async function ispRecv(ms) {                         // [cmd, data] of the next loader frame, or [] on timeout
+async function ispRecv(ms) {                         // [cmd, data] следующего кадра загрузчика или [] по таймауту
   const end = performance.now() + ms;
   let buf = new Uint8Array(0);
   for (;;) {
@@ -612,46 +608,46 @@ async function ispRecv(ms) {                         // [cmd, data] of the next 
   }
 }
 async function ispCmd(cmd, data, ms = 2000) { await ispSend(ispFrame(cmd, data)); return ispRecv(ms); }
-let chip = null;                                     // what the loader reported about the chip (read by "Check the unit")
-function chipRows() {                                // the status packet the loader sends at the handshake, as rows for the card
+let chip = null;                                     // что загрузчик сообщил о чипе (читает «Проверить устройство»)
+function chipRows() {                                // статусный пакет загрузчика из рукопожатия, строками для карточки
   if (!chip || chip.length < 40) return [];
   const u32 = a => ((chip[a] << 24) | (chip[a + 1] << 16) | (chip[a + 2] << 8) | chip[a + 3]) >>> 0;
   const u16 = a => (chip[a] << 8) | chip[a + 1];
   const bcd = v => (v >> 4) * 10 + (v & 15), two = v => String(v).padStart(2, '0');
-  const base = chip[15] * 256, size = base ? 0x10000 - base : 0;   // option byte: where the EEPROM area starts in the 64 KB flash (0: none)
+  const base = chip[15] * 256, size = base ? 0x10000 - base : 0;   // option byte: где начинается EEPROM в флеше 64 КБ (0: нет)
   return [
-    ['Chip', 'boot loader ' + (chip[16] >> 4) + '.' + (chip[16] & 15) + '.' + (chip[21] & 15) + String.fromCharCode(chip[17]),
-      'clock ' + (u32(0) / 1e6).toFixed(2) + ' MHz, bandgap ' + u16(34) + ' mV, made 20' + two(bcd(chip[36])) + '-' + two(bcd(chip[37])) + '-' + two(bcd(chip[38]))],
-    ['Settings area', size >= 512 ? (size / 1024).toFixed(1) + ' KB' : 'none',
-      size >= 512 ? 'the charger keeps its settings here' : 'nothing can be stored: flash it once with an EEPROM size of 1K',
-      size >= 512 ? 'OK' : 'No storage', size >= 512 ? 'ok' : 'upd']
+    ['Чип', 'загрузчик ' + (chip[16] >> 4) + '.' + (chip[16] & 15) + '.' + (chip[21] & 15) + String.fromCharCode(chip[17]),
+      'тактирование ' + (u32(0) / 1e6).toFixed(2) + ' МГц, bandgap ' + u16(34) + ' мВ, выпуск 20' + two(bcd(chip[36])) + '-' + two(bcd(chip[37])) + '-' + two(bcd(chip[38]))],
+    ['Область настроек', size >= 512 ? (size / 1024).toFixed(1) + ' КБ' : 'нет',
+      size >= 512 ? 'зарядка хранит здесь свои настройки' : 'хранить нечего: залейте прошивку с областью EEPROM 1K один раз',
+      size >= 512 ? 'OK' : 'Нет памяти', size >= 512 ? 'ok' : 'upd']
   ];
 }
-async function ispWrite(image, progress) {          // erase and program the whole image; the loader then starts the application
+async function ispWrite(image, progress) {          // стереть и прошить весь образ; загрузчик затем запускает приложение
   const blocks = [];
   for (let i = 0; i < image.length; i += 128) { const b = new Uint8Array(128).fill(255); b.set(image.subarray(i, i + 128)); blocks.push(b); }
-  while (blocks.length > 1 && blocks[blocks.length - 1].every(x => x === 255)) blocks.pop();   // erased flash reads 0xFF already
+  while (blocks.length > 1 && blocks[blocks.length - 1].every(x => x === 255)) blocks.pop();   // стёртый флеш и так читается как 0xFF
   let ok = false;
   for (let n = 0; n < 10 && !ok; n++) {
     const [c, d] = await ispCmd(0x00, [], 1000);
     ok = c === 0x00; if (ok) chip = d;
     if (!ok) await sleep(500);
   }
-  if (!ok) throw new Error('the loader does not answer');
+  if (!ok) throw new Error('загрузчик не отвечает');
   await ispCmd(0x01, [0, 0, 0, 0, 0, 0, 0x80]);
   await ispCmd(0x05, [0, 0, 0x5a, 0xa5]);
   await ispCmd(0x03, [0, 0, 0x5a, 0xa5]);
   await sleep(300);
   for (let i = 0; i < blocks.length; i++) {
     const a = 128 * i, [c, d] = await ispCmd(i ? 0x12 : 0x32, [a >> 8, a & 255, 0x5a, 0xa5, ...blocks[i]]);
-    if (c !== 0x02 || !d || d[0] !== 0x54) throw new Error('the unit refused block ' + (i + 1) + ' of ' + blocks.length);
+    if (c !== 0x02 || !d || d[0] !== 0x54) throw new Error('устройство отказало блок ' + (i + 1) + ' из ' + blocks.length);
     progress(100 * (i + 1) / blocks.length);
   }
-  try { await ispSend(ispFrame(0xff, [1])); } catch (e) {}   // the unit resets: no answer to wait for
+  try { await ispSend(ispFrame(0xff, [1])); } catch (e) {}   // устройство перезагружается: ответа ждать не нужно
 }
 
 function fwCheck(b) {
-  if (!b.length || b.length > 65536 || b[0] !== 0x02) return 'This is not an OpenWS3 firmware image (.bin).';
+  if (!b.length || b.length > 65536 || b[0] !== 0x02) return 'Это не образ прошивки OpenWS3 (.bin).';
 }
 function fwSet(name, data, meta = '') {
   const bad = fwCheck(data);
@@ -659,7 +655,7 @@ function fwSet(name, data, meta = '') {
   fw = { name, data, meta }; fwStatus(''); fwShow();
 }
 function fwStatus(text, bad) { $('fwMsg').textContent = text; $('fwMsg').className = 'hint' + (bad ? ' bad' : ''); }
-function kvSet(el, rows) {                           // rows: [label, value, small, tag, tag class]
+function kvSet(el, rows) {                           // rows: [подпись, значение, мелко, тег, класс тега]
   el.textContent = '';
   for (const [label, value, small, tag, cls] of rows) {
     const d = document.createElement('div'), l = document.createElement('span'), v = document.createElement('b');
@@ -672,27 +668,27 @@ function kvSet(el, rows) {                           // rows: [label, value, sma
 function fwShow() {
   const used = fw ? fw.data.length - (() => { let n = 0; while (n < fw.data.length && fw.data[fw.data.length - 1 - n] === 255) n++; return n; })() : 0;
   const st = fwState(), rows = [];
-  if (kind === 'isp') rows.push(['Charger', 'in loader mode', 'ready to be programmed']);
+  if (kind === 'isp') rows.push(['Зарядка', 'в режиме загрузчика', 'готова к программированию']);
   if (kind === 'fw' && p1) {
-    const tag = { update: ['Update available', 'upd'], same: ['Up to date', 'ok'], other: ['Another build of this release', ''], newer: ['Newer than this page', ''] }[st] || [];
-    rows.push(['On the charger', installed() || (inDev() ? 'developer mode: not shown' : p1.ver ? '…' : 'an earlier OpenWS3 (no version)'), '', tag[0], tag[1]]);
+    const tag = { update: ['Доступно обновление', 'upd'], same: ['Актуальна', 'ok'], other: ['Другая сборка этого релиза', ''], newer: ['Новее этой страницы', ''] }[st] || [];
+    rows.push(['На зарядке', installed() || (inDev() ? 'режим разработчика: не показано' : p1.ver ? '…' : 'ранняя OpenWS3 (без версии)'), '', tag[0], tag[1]]);
   }
-  if (BUNDLED) rows.push(['Newest (in this page)', bundledText(), 'built ' + BUNDLED.built + ', ' + (BUNDLED.size / 1024).toFixed(1) + ' KB, SHA-256 ' + BUNDLED.sha256.slice(0, 12)]);
-  if (fw && !(BUNDLED && fw.name === 'OpenWS3 ' + bundledText())) rows.push(['Selected file', fw.name, (used / 1024).toFixed(1) + ' KB']);
-  else if (!fw) rows.push(['Firmware', 'choose a file (.bin) to install']);
+  if (BUNDLED) rows.push(['Новейшая (в этой странице)', bundledText(), 'сборка ' + BUNDLED.built + ', ' + (BUNDLED.size / 1024).toFixed(1) + ' КБ, SHA-256 ' + BUNDLED.sha256.slice(0, 12)]);
+  if (fw && !(BUNDLED && fw.name === 'OpenWS3 ' + bundledText())) rows.push(['Выбранный файл', fw.name, (used / 1024).toFixed(1) + ' КБ']);
+  else if (!fw) rows.push(['Прошивка', 'выберите файл (.bin) для установки']);
   rows.push(...chipRows());
   kvSet($('fwKv'), rows);
   $('updChip').hidden = $('updCard').hidden = st !== 'update';
-  if (st === 'update' && !updAsked && !p1.run) { updAsked = true; updAsk(false); }   // once per connection, not in the middle of a charge
+  if (st === 'update' && !updAsked && !p1.run) { updAsked = true; updAsk(false); }   // раз за соединение, не посреди зарядки
   if (st === 'update') {
-    $('updText').textContent = 'The charger runs ' + (installed() || 'an earlier OpenWS3') + '. The newest firmware, ' + bundledText() + ', is in this page.' +
-      (p1.run ? ' Stop charging first: it cannot be updated while it charges.' : '');
+    $('updText').textContent = 'На зарядке стоит ' + (installed() || 'ранняя OpenWS3') + '. Новейшая прошивка — ' + bundledText() + ' — встроена в эту страницу.' +
+      (p1.run ? ' Сначала остановите зарядку: обновлять во время зарядки нельзя.' : '');
     $('bUpdate').disabled = busy || !!p1.run;
   }
   $('bFlash').disabled = busy || !fw || !dev || (kind === 'fw' && !!(p1 && p1.run));
   $('bCheck').disabled = busy || !dev || kind !== 'fw' || !!(p1 && (p1.run || inDev()));
 }
-setInterval(() => { if (!busy && kind === 'fw') fwShow(); }, 1000);   // the installed version arrives with the telemetry
+setInterval(() => { if (!busy && kind === 'fw') fwShow(); }, 1000);   // установленная версия приходит с телеметрией
 $('bFile').onclick = () => $('fFile').click();
 $('fFile').onchange = async () => {
   const f = $('fFile').files[0];
@@ -703,58 +699,58 @@ $('bLoader').onclick = async () => {
   try {
     const [d] = await navigator.hid.requestDevice({ filters: [{ vendorId: VID }], exclusionFilters: [{ vendorId: VID, productId: PID }] });
     if (d && pickLoader) pickLoader(d);
-  } catch (e) { fwStatus('Could not open the unit: ' + e.message, true); }
+  } catch (e) { fwStatus('Не удалось открыть устройство: ' + e.message, true); }
 };
-$('bCheck').onclick = async () => {                  // read the chip's identity and settings area from its loader, then start it again
+$('bCheck').onclick = async () => {                  // прочитать из загрузчика чип и область настроек, затем снова запустить прошивку
   if (busy || !dev || kind !== 'fw') return;
   busy = true; fwShow();
   try {
     const d = await restartIntoLoader();
-    if (!d) throw new Error('the unit did not restart into its loader');
+    if (!d) throw new Error('устройство не перезагрузилось в загрузчик');
     await connect(d);
     const [c, r] = await ispCmd(0x00, [], 2000);
-    if (c !== 0x00 || !r || r.length < 40) throw new Error('the loader did not answer');
+    if (c !== 0x00 || !r || r.length < 40) throw new Error('загрузчик не отвечает');
     chip = r; fwShow();
-    await ispCmd(0xff, [1], 1000);                   // the loader starts the firmware again
-    await reconnectToFirmware('the unit runs again.');
-  } catch (e) { fwStatus('Check failed: ' + e.message + '.', true); }
+    await ispCmd(0xff, [1], 1000);                   // загрузчик снова запускает прошивку
+    await reconnectToFirmware('устройство снова работает.');
+  } catch (e) { fwStatus('Проверка не удалась: ' + e.message + '.', true); }
   busy = false; fwShow();
 };
 $('bFlash').onclick = async () => {
   if (busy || !fw) return;
-  if (kind === 'fw' && (!p1 || p1.run || inDev())) { fwStatus(p1 && p1.run ? 'Stop charging first.' : 'Leave developer mode first.', true); return; }
-  if (!confirm('Replace the firmware on the charger with ' + fw.name + '?' + (kind === 'isp' ? '\nThe current firmware will be erased.' : '') +
-               '\nOpenWS3 is experimental and is made for the WhoopStor V3 only: continue only if this is one.' +
-               '\nDo not unplug the charger until it has restarted.')) return;
+  if (kind === 'fw' && (!p1 || p1.run || inDev())) { fwStatus(p1 && p1.run ? 'Сначала остановите зарядку.' : 'Сначала выйдите из режима разработчика.', true); return; }
+  if (!confirm('Заменить прошивку на зарядке на ' + fw.name + '?' + (kind === 'isp' ? '\nТекущая прошивка будет стёрта.' : '') +
+               '\nOpenWS3 — экспериментальная прошивка, сделанная только для WhoopStor V3: продолжайте, только если это она.' +
+               '\nНе отсоединяйте зарядку, пока она не перезагрузится.')) return;
   busy = true; fwShow();
   const prog = $('fwProg');
   try {
-    if (kind === 'fw') {                             // no button needed: the running firmware restarts into the loader
+    if (kind === 'fw') {                             // кнопка не нужна: работающая прошивка сама перезагружается в загрузчик
       let d = await restartIntoLoader();
       if (!d) {
-        fwStatus('Press "Select the unit…" and pick the unit in the list.');
+        fwStatus('Нажмите «Выбрать устройство…» и выберите устройство в списке.');
         $('bLoader').hidden = false;
         d = await new Promise(r => { pickLoader = r; });
         $('bLoader').hidden = true; pickLoader = null;
       }
       await connect(d);
     }
-    fwStatus('Writing…'); prog.hidden = false; prog.value = 0;
+    fwStatus('Запись…'); prog.hidden = false; prog.value = 0;
     await ispWrite(fw.data, p => { prog.value = p; });
-    fwStatus('Done. The unit restarts…');
-    await reconnectToFirmware('the unit runs the new firmware.');
-  } catch (e) { fwStatus('Update failed: ' + e.message + '. The unit can still be programmed: hold the left button while plugging in USB-C, then install again.', true); }
+    fwStatus('Готово. Устройство перезагружается…');
+    await reconnectToFirmware('устройство работает на новой прошивке.');
+  } catch (e) { fwStatus('Обновление не удалось: ' + e.message + '. Устройство ещё можно прошить: зажмите левую кнопку при подключении USB-C и установите заново.', true); }
   busy = false; prog.hidden = true; fwShow();
 };
 const useBundled = () => fwSet('OpenWS3 ' + bundledText(), Uint8Array.from(atob(BUNDLED.data), c => c.charCodeAt(0)));
 if (BUNDLED) {
   useBundled();
-  $('newest').textContent = 'The newest firmware, in this page: OpenWS3 ' + bundledText() + ', built ' + BUNDLED.built + '.';
+  $('newest').textContent = 'Новейшая прошивка, в этой странице: OpenWS3 ' + bundledText() + ', сборка ' + BUNDLED.built + '.';
   $('newest').hidden = false;
-} else $('bFile').classList.remove('adv');           // a page without an image: everyone chooses a file
-$('bUpdate').onclick = () => { useBundled(); $('bFlash').click(); };   // the usual confirmation follows
+} else $('bFile').classList.remove('adv');           // страница без образа: файл выбирает каждый
+$('bUpdate').onclick = () => { useBundled(); $('bFlash').click(); };   // дальше обычное подтверждение
 
-/* ---- controls ---- */
+/* ---- элементы управления ---- */
 const portEls = [];
 for (let k = 0; k < 6; k++) {
   const el = document.createElement('div');
@@ -762,9 +758,9 @@ for (let k = 0; k < 6; k++) {
   el.innerHTML = `<div class="top"><span class="id">P${k + 1}</span><span class="v num">-</span><span class="i num">-</span>
       <span class="meta num"></span></div><canvas></canvas>
     <div class="lim adv mononly"></div>
-    <div class="ctl mononly"><label>current</label><select class="pset"></select></div>
+    <div class="ctl mononly"><label>ток</label><select class="pset"></select></div>
     <div class="ctl devonly"><label>PWM</label><input type="range" min="0" max="400" value="0"><input type="number" min="0" max="400" value="0"></div>
-    <div class="ctl devonly"><label class="toggle"><input type="checkbox"> bleed switch</label><span class="applied"></span></div>`;
+    <div class="ctl devonly"><label class="toggle"><input type="checkbox"> ключ разряда</label><span class="applied"></span></div>`;
   $('ports').append(el);
   const [range, num] = el.querySelectorAll('.ctl input:not([type=checkbox])');
   const sw = el.querySelector('input[type=checkbox]');
@@ -772,16 +768,16 @@ for (let k = 0; k < 6; k++) {
   range.oninput = () => setDuty(range.value);
   num.onchange = () => setDuty(num.value);
   sw.onchange = () => { if (!out) return; out.sw = sw.checked ? out.sw | (1 << k) : out.sw & ~(1 << k); dirty = true; };
-  const pset = el.querySelector('.pset');            // the port's own value: off, auto (the global current) or a current step
-  pset.add(new Option('off', 0)); pset.add(new Option('auto', 1));
-  for (let n = 3; n <= 13; n++) pset.add(new Option((n / 10).toFixed(1) + ' A', 7 * n));
+  const pset = el.querySelector('.pset');            // своё значение порта: off, auto (общий ток) или шаг тока
+  pset.add(new Option('выкл', 0)); pset.add(new Option('auto', 1));
+  for (let n = 3; n <= 13; n++) pset.add(new Option((n / 10).toFixed(1) + ' А', 7 * n));
   pset.onchange = async () => {
-    try { msg = await command(CMD.PORT_VALUE, k, [+pset.value]) === 0 ? '' : 'Refused: stop charging first.'; } catch (e) { msg = e.message; }
+    try { msg = await command(CMD.PORT_VALUE, k, [+pset.value]) === 0 ? '' : 'Отказано: сначала остановите зарядку.'; } catch (e) { msg = e.message; }
   };
   portEls.push({ el, range, num, sw, pset, v: el.querySelector('.v'), i: el.querySelector('.i'), meta: el.querySelector('.meta'),
                  canvas: el.querySelector('canvas'), applied: el.querySelector('.applied'), lim: el.querySelector('.lim') });
 }
-const FLAGS = [['GLOBAL', 'Global enable (P5.2)'], ['FAN', 'Fan (P0.7)'], ['PROFILE', 'Input profile (P5.3)']];
+const FLAGS = [['GLOBAL', 'Общее разрешение (P5.2)'], ['FAN', 'Вентилятор (P0.7)'], ['PROFILE', 'Профиль входа (P5.3)']];
 const flagEls = FLAGS.map(([f, name]) => {
   const w = document.createElement('div');
   w.innerHTML = `<label class="toggle"><input type="checkbox"> ${name}</label> <span class="applied"></span>`;
@@ -792,7 +788,7 @@ const flagEls = FLAGS.map(([f, name]) => {
 });
 function setMode(raw) {
   if (!out) return;
-  if (raw && !(out.flags & DF.RAW) && p3) out.raw = p3.railDuty;   // raw starts where the regulator is: no jump
+  if (raw && !(out.flags & DF.RAW) && p3) out.raw = p3.railDuty;   // сырой режим стартует от текущего регулятора: без скачка
   out.flags = raw ? out.flags | DF.RAW : out.flags & ~DF.RAW; dirty = true; syncControls();
 }
 $('mPI').onclick = () => setMode(false);
@@ -802,18 +798,18 @@ const setRawDuty = v => { if (!out) return; out.raw = clamp(v, 400); dirty = tru
 $('rSet').oninput = () => setSet($('rSet').value); $('nSet').onchange = () => setSet($('nSet').value);
 $('rRaw').oninput = () => setRawDuty($('rRaw').value); $('nRaw').onchange = () => setRawDuty($('nRaw').value);
 
-function syncControls() {                            // the controls show what we ask for
+function syncControls() {                            // элементы показывают то, что мы запрашиваем
   const o = out || { duty: six(() => 0), sw: 0, flags: 0, setpoint: p3 ? p3.setpoint : 3836, raw: 0 };
   portEls.forEach((p, k) => { p.range.value = p.num.value = o.duty[k]; p.sw.checked = !!(o.sw & (1 << k)); });
   flagEls.forEach(x => { x.cb.checked = !!(o.flags & DF[x.f]); });
   const raw = !!(o.flags & DF.RAW);
   $('mPI').classList.toggle('on', !raw); $('mRaw').classList.toggle('on', raw);
   $('cSet').hidden = raw; $('cRaw').hidden = !raw;
-  $('rSet').value = $('nSet').value = o.setpoint; $('vSet').textContent = (o.setpoint * V).toFixed(3) + ' V';
+  $('rSet').value = $('nSet').value = o.setpoint; $('vSet').textContent = (o.setpoint * V).toFixed(3) + ' В';
   $('rRaw').value = $('nRaw').value = o.raw;
 }
 
-/* ---- display, 10 times a second ---- */
+/* ---- вывод, 10 раз в секунду ---- */
 function spark(c, data) {
   const w = c.clientWidth, h = c.clientHeight, dpr = devicePixelRatio || 1;
   if (c.width !== w * dpr) { c.width = w * dpr; c.height = h * dpr; }
@@ -844,20 +840,20 @@ function render() {
   if (p1 && !inDev()) { if (document.activeElement !== selI) selI.value = p1.iset; if (document.activeElement !== selV) selV.value = p1.volt; }
   const open = idle && p2 && !p1.screen;
   SETTINGS.forEach(x => { x.sel.disabled = !open; if (p2 && document.activeElement !== x.sel) x.sel.value = p2[x.key]; });
-  if (dev && kind === 'isp') $('conn').textContent = 'unit in loader mode';
-  else if (dev && !connected) $('conn').textContent = 'connected, no telemetry';
-  else if (dev) $('conn').textContent = (inDev() ? 'developer mode' : p1 && p1.run ? 'normal mode (charging)' : 'normal mode') +
-                                        (installed() ? '  ·  firmware ' + installed() : '') + (p1 ? '  ·  up ' + (p1.ms / 1000).toFixed(0) + ' s' : '');
+  if (dev && kind === 'isp') $('conn').textContent = 'устройство в режиме загрузчика';
+  else if (dev && !connected) $('conn').textContent = 'подключено, нет телеметрии';
+  else if (dev) $('conn').textContent = (inDev() ? 'режим разработчика' : p1 && p1.run ? 'обычный режим (зарядка)' : 'обычный режим') +
+                                        (installed() ? '  ·  прошивка ' + installed() : '') + (p1 ? '  ·  работает ' + (p1.ms / 1000).toFixed(0) + ' с' : '');
 
   const warn = [];
   if (msg) warn.push(msg);
-  if (live && p3.watchdog) warn.push('Watchdog: no command for 0.5 s, so the port outputs are off and the rail is back on its entry setpoint.');
-  if (live && p3.supplyStop) warn.push('Supply stop (' + (STOP[p1.stop] || 'input / VCC') + '): the port outputs are held off.');
-  if (live && p3.trip) warn.push('Port cut by the guard (over 4.40 V or 2.8 A): ' + six(k => k).filter(k => p3.trip >> k & 1).map(k => 'P' + (k + 1)).join(', ') + '. Set it to 0 and the bleed switch off to release it.');
-  if (inDev() && !out && connected) warn.push('Developer mode is driven by another program.');
+  if (live && p3.watchdog) warn.push('Сторожевой таймер: 0.5 с без команды — выходы портов выключены, шина вернулась на стартовую уставку.');
+  if (live && p3.supplyStop) warn.push('Стоп по питанию (' + (STOP[p1.stop] || 'вход / VCC') + '): выходы портов удерживаются выключенными.');
+  if (live && p3.trip) warn.push('Порт отсечён защитой (выше 4.40 В или 2.8 А): ' + six(k => k).filter(k => p3.trip >> k & 1).map(k => 'P' + (k + 1)).join(', ') + '. Выставьте его в 0 и выключите ключ разряда, чтобы снять.');
+  if (inDev() && !out && connected) warn.push('Режим разработчика держит другая программа.');
   const fatal = connected && p1 && p1.phase === 128;
-  if (fatal) warn.push('FATAL ERROR (rail over-voltage, or a failed start-up): everything is off until the power is cycled.');
-  else if (connected && p1 && !inDev() && p1.alarm) warn.push('Alarm: ' + (STOP[p1.alarm] || p1.alarm) + (p1.alarm === 3 ? ' out of regulation, charging paused' : ''));
+  if (fatal) warn.push('ФАТАЛЬНАЯ ОШИБКА (перенапряжение шины или неудачный запуск): всё выключено до снятия питания.');
+  else if (connected && p1 && !inDev() && p1.alarm) warn.push('Тревога: ' + (STOP[p1.alarm] || p1.alarm) + (p1.alarm === 3 ? ' — потеря регулирования, зарядка на паузе' : ''));
   $('banner').style.display = warn.length ? 'block' : 'none';
   $('banner').className = fatal || (live && (p3.trip || p3.supplyStop || p3.watchdog)) ? 'bad' : '';
   $('banner').innerHTML = warn.map(w => '<div>' + w + '</div>').join('');
@@ -867,73 +863,73 @@ function render() {
 }
 
 const item = (name, val, sub) => `<div><span>${name}</span><b class="num">${val}</b>${sub ? '<small class="num">' + sub + '</small>' : ''}</div>`;
-const counts = k => {                       // this run: the net charge in the cell (the bleed load's share is an estimate, marked ~), and the voltage it started from
-  if (!p4.vStart[k]) return 'net - · from -';
+const counts = k => {                       // этот цикл: заряд банки (доля разрядной нагрузки — оценка, помечена ~) и стартовое напряжение
+  if (!p4.vStart[k]) return 'итог - · с -';
   const n = p4.net[k];
-  return `net ${p4.est[k] ? '~' : ''}${n < 0 ? '−' : '+'}${Math.abs(n).toFixed(1)} mAh · from ${p4.vStart[k].toFixed(3)} V`;
+  return `итог ${p4.est[k] ? '~' : ''}${n < 0 ? '−' : '+'}${Math.abs(n).toFixed(1)} мА·ч · с ${p4.vStart[k].toFixed(3)} В`;
 };
-const amps = c => (c * A).toFixed(2) + ' A';
-const vccItem = d => item('VCC', vccOf(d.bandgap).toFixed(2) + ' V', 'bandgap ' + d.bandgap);
-const supplyItems = d => item('Input', vinV(rd(d.vin, d.bandgap)).toFixed(2) + ' V', d.vin + ' cnt') + item('Rail', (d.rail * V).toFixed(3) + ' V', d.rail + ' cnt') + item('Rail PWM', d.railDuty, '/ 400');
-function showVI(p, v, i) { p.v.textContent = (v * V).toFixed(3) + ' V'; p.i.textContent = (i * A).toFixed(3) + ' A'; }
+const amps = c => (c * A).toFixed(2) + ' А';
+const vccItem = d => item('VCC', vccOf(d.bandgap).toFixed(2) + ' В', 'bandgap ' + d.bandgap);
+const supplyItems = d => item('Вход', vinV(rd(d.vin, d.bandgap)).toFixed(2) + ' В', d.vin + ' cnt') + item('Шина', (d.rail * V).toFixed(3) + ' В', d.rail + ' cnt') + item('PWM шины', d.railDuty, '/ 400');
+function showVI(p, v, i) { p.v.textContent = (v * V).toFixed(3) + ' В'; p.i.textContent = (i * A).toFixed(3) + ' А'; }
 
 function renderMonitor() {
   const d = p1;
   if (!d) return;
   $('sum').innerHTML =
-    `<div><span>Status</span><b class="big">${d.phase === 128 ? 'Fatal error' : d.phase !== 7 ? 'Starting…' : d.run ? (d.railHold ? 'Paused' : 'Charging') : 'Ready'}</b></div>` +
-    item('Input', vinV(rd(d.vin, d.bandgap)).toFixed(2) + ' V') +
-    item('Ports charging', d.state.filter(x => x === 2).length + ' of 6');
+    `<div><span>Статус</span><b class="big">${d.phase === 128 ? 'Фатальная ошибка' : d.phase !== 7 ? 'Запуск…' : d.run ? (d.railHold ? 'Пауза' : 'Зарядка') : 'Готово'}</b></div>` +
+    item('Вход', vinV(rd(d.vin, d.bandgap)).toFixed(2) + ' В') +
+    item('Порты заряжаются', d.state.filter(x => x === 2).length + ' из 6');
   $('inputs').innerHTML = supplyItems(d) + vccItem(d) +
-    (p2 ? item('Fan', p2.fan ? 'ON' : 'off') : '') +
-    item('Strap P3.4', d.strap);
+    (p2 ? item('Вентилятор', p2.fan ? 'ВКЛ' : 'выкл') : '') +
+    item('Перемычка P3.4', d.strap);
   $('charger').innerHTML =
-    item('State', d.run ? (d.railHold ? 'PAUSED' : 'CHARGING') : 'idle') +
-    item('Target', VOLTS[d.volt]) +
-    item('Phase', PHASE[d.phase] || d.phase) +
-    item('Last stop', d.stop ? STOP[d.stop] || d.stop : '-');
+    item('Состояние', d.run ? (d.railHold ? 'ПАУЗА' : 'ЗАРЯДКА') : 'простой') +
+    item('Цель', VOLTS[d.volt]) +
+    item('Фаза', PHASE[d.phase] || d.phase) +
+    item('Последний стоп', d.stop ? STOP[d.stop] || d.stop : '-');
   $('setpoints').innerHTML =
-    item('Cell target', p2 ? (p2.target * V).toFixed(3) + ' V' : VOLTS[d.volt], p2 ? p2.target + ' vu' : '') +
-    item('Rail setpoint', p2 ? (p2.setpoint * V).toFixed(3) + ' V' : '-', p2 ? p2.setpoint + ' vu' : '') +
-    item('Charge current', (d.iset * A).toFixed(2) + ' A', d.iset + ' iu') +
-    item('Rail now', (d.rail * V).toFixed(3) + ' V', 'PWM ' + d.railDuty);
+    item('Цель по банке', p2 ? (p2.target * V).toFixed(3) + ' В' : VOLTS[d.volt], p2 ? p2.target + ' vu' : '') +
+    item('Уставка шины', p2 ? (p2.setpoint * V).toFixed(3) + ' В' : '-', p2 ? p2.setpoint + ' vu' : '') +
+    item('Ток зарядки', (d.iset * A).toFixed(2) + ' А', d.iset + ' iu') +
+    item('Шина сейчас', (d.rail * V).toFixed(3) + ' В', 'PWM ' + d.railDuty);
   $('limits').innerHTML = !p2 ? '' :
-    item('Max input', p2.ilim ? (p2.ilim / 10).toFixed(1) + ' A' : 'off') +
-    item('Min input', p2.vmin ? vminV(p2.vmin).toFixed(2) + ' V' : 'off', p2.vmin ? (p2.vcut ? 'stop run' : 'limit') : '') +
-    item('Regulation', LMODE[p2.lmode] || p2.lmode) +
-    item('Est. input', (p2.estMa / 1000).toFixed(2) + ' A') +
-    item('Budget', p2.budget >= P_NONE ? 'none' : (p2.budget / 10).toFixed(1) + ' W', p2.bcnt ? '= ' + amps(p2.bcnt) : '') +
-    item('Stack free', p2.stack + ' bytes', 'never used since boot');
+    item('Макс. вход', p2.ilim ? (p2.ilim / 10).toFixed(1) + ' А' : 'выкл') +
+    item('Мин. вход', p2.vmin ? vminV(p2.vmin).toFixed(2) + ' В' : 'выкл', p2.vmin ? (p2.vcut ? 'стоп цикла' : 'ограничение') : '') +
+    item('Регулирование', LMODE[p2.lmode] || p2.lmode) +
+    item('Вход (оценка)', (p2.estMa / 1000).toFixed(2) + ' А') +
+    item('Бюджет', p2.budget >= P_NONE ? 'нет' : (p2.budget / 10).toFixed(1) + ' Вт', p2.bcnt ? '= ' + amps(p2.bcnt) : '') +
+    item('Стек свободен', p2.stack + ' байт', 'не использовался с загрузки');
   portEls.forEach((p, k) => {
     const st = d.state[k], sw = !!(d.sw >> k & 1);
     p.el.classList.toggle('cut', st === 6);
     showVI(p, d.v[k], d.i[k]);
-    p.meta.innerHTML = `<span class="st s${st}">${adv ? STATE[st] : STATE_TXT[st]}</span>` + (adv ? `<br>PWM ${d.duty[k]}${sw ? ' · bleed' : ''}` : '') +
+    p.meta.innerHTML = `<span class="st s${st}">${adv ? STATE[st] : STATE_TXT[st]}</span>` + (adv ? `<br>PWM ${d.duty[k]}${sw ? ' · разряд' : ''}` : '') +
                   (p4 ? '<br>' + counts(k) : '');
-    p.lim.textContent = st === 2 && p2 ? 'setpoint ' + amps(p2.want[k]) + ' · ' + ((p2.gate[k] & 3) === 2 ? 'limiter: waiting' : p2.gate[k] & 3 ? 'limiter: held' : 'not limited')
-                                       : 'setpoint - (not charging)';
+    p.lim.textContent = st === 2 && p2 ? 'уставка ' + amps(p2.want[k]) + ' · ' + ((p2.gate[k] & 3) === 2 ? 'лимитер: ожидание' : p2.gate[k] & 3 ? 'лимитер: держит' : 'без ограничений')
+                                       : 'уставка - (нет зарядки)';
     if (p2 && document.activeElement !== p.pset && +p.pset.value !== p2.pset[k]) p.pset.value = p2.pset[k];
     spark(p.canvas, hist[k]);
   });
-  $('log').innerHTML = events.slice(0, 100).map(e => `<li><span class="num">${(e.ms / 1000).toFixed(1)} s</span>${e.text}</li>`).join('') ||
-                       '<li class="lim">nothing yet: port state changes, finished and faulted ports and stops appear here</li>';
+  $('log').innerHTML = events.slice(0, 100).map(e => `<li><span class="num">${(e.ms / 1000).toFixed(1)} с</span>${e.text}</li>`).join('') ||
+                       '<li class="lim">пока пусто: здесь появятся смены состояний портов, завершённые и ошибочные порты и остановки</li>';
 }
 
 function renderDev() {
   if (!p3) return;
   const d = p3;
   $('inputs').innerHTML = supplyItems(d) +
-    item('Rail setpoint', (d.setpoint * V).toFixed(3) + ' V', d.setpoint) + vccItem(d) +
-    item('Thermistor', d.therm, 'ADC0') +
-    item('Button 1', d.b1 ? 'DOWN' : 'up') + item('Button 2', d.b2 ? 'DOWN' : 'up') + item('Strap P3.4', d.strap);
-  $('aRail').textContent = 'applied: ' + (d.flags & DF.RAW ? 'raw duty ' : 'regulated, duty ') + d.railDuty;
-  flagEls.forEach(x => { const on = !!(d.flags & DF[x.f]); x.applied.textContent = 'applied: ' + (on ? 'on' : 'off'); x.applied.classList.toggle('on', on); });
+    item('Уставка шины', (d.setpoint * V).toFixed(3) + ' В', d.setpoint) + vccItem(d) +
+    item('Термистор', d.therm, 'ADC0') +
+    item('Кнопка 1', d.b1 ? 'НАЖАТА' : 'отпущена') + item('Кнопка 2', d.b2 ? 'НАЖАТА' : 'отпущена') + item('Перемычка P3.4', d.strap);
+  $('aRail').textContent = 'применено: ' + (d.flags & DF.RAW ? 'сырой duty ' : 'регулируемый, duty ') + d.railDuty;
+  flagEls.forEach(x => { const on = !!(d.flags & DF[x.f]); x.applied.textContent = 'применено: ' + (on ? 'вкл' : 'выкл'); x.applied.classList.toggle('on', on); });
   portEls.forEach((p, k) => {
     const cut = !!(d.trip >> k & 1), sw = !!(d.sw >> k & 1);
     p.el.classList.toggle('cut', cut);
     showVI(p, d.v[k], d.i[k]);
-    p.meta.innerHTML = (cut ? '<span class="badge">CUT</span><br>' : '') + d.v[k] + ' / ' + d.i[k] + ' cnt<br>PWM ' + d.duty[k];
-    p.applied.textContent = 'applied: ' + (sw ? 'bleed' : 'charge path');
+    p.meta.innerHTML = (cut ? '<span class="badge">ОТСЕЧЁН</span><br>' : '') + d.v[k] + ' / ' + d.i[k] + ' cnt<br>PWM ' + d.duty[k];
+    p.applied.textContent = 'применено: ' + (sw ? 'разряд' : 'зарядный путь');
     p.applied.classList.toggle('on', sw);
     spark(p.canvas, hist[k]);
   });
