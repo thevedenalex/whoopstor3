@@ -187,7 +187,7 @@ static uint8_t mixed(const ui_state_t *s)
 static void header(const ui_state_t *s, uint8_t e, char XD *t) REENT
 {
     static const CODE char *const ALARM[] = { "", "VIN!", "VCC!", "RAIL!", "", "V LIMIT" };   /* by STOP_* */
-    uint16_t col = s->run ? th(R_RUNTX) : th(R_TEXT), bg = s->run ? th(R_RUN) : th(R_BOX);
+    uint16_t col = s->run ? th(R_RUNTX) : th(R_TEXT), bg = s->run ? th(R_RUN) : th(R_HDR);
     if (s->ps) {                                     /* port settings: what this is, the port, what the keys do */
         if (e == 0) scopy(t, "PORTS");
         else if (e == 1) {
@@ -262,7 +262,7 @@ static void element(const ui_state_t *s, uint8_t e) REENT
         count = pick == (st == PS_CHARGE) + 1;
         if (st == PS_IDLE && off) { scopy(t, "OFF"); fg = th(R_DIM); }
         else if (count) count_text(t, s->mah[p]);
-        else if ((st == PS_CHARGE && pick == 1) || st == PS_IDLE) { t[0] = '>'; amps1(t + 1, s->want[p]); fg = th(R_INFO); }
+        else if ((st == PS_CHARGE && pick == 1) || st == PS_IDLE) { t[0] = '>'; amps1(t + 1, s->want[p]); fg = st == PS_IDLE ? th(R_TEXT) : th(R_INFO); }
         else if (st == PS_CHARGE && s->parked[p]) { scopy(t, "LIMIT"); fg = th(R_WARN); }      /* waiting for room under a user limit */
         else if (st == PS_CHARGE) fmt_a2(t, cal_port_ma(s->i[p]));
         else scopy(t, NAME[st]);
