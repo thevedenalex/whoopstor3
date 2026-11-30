@@ -231,6 +231,6 @@ int main(int argc, char **argv)
     menu_screens();
     diag_screen();
 
-    themed("calm", TH_CALM); themed("amber", TH_AMBER); themed("contrast", TH_CONTRAST); themed("neon", TH_CUSTOM);
+    themed("calm", TH_CALM); themed("amber", TH_AMBER); themed("contrast", TH_CONTRAST); themed("vdn", TH_CUSTOM);
     return 0;
 }

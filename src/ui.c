@@ -124,7 +124,6 @@ static uint8_t changed(uint8_t e, uint16_t c)
 static void box_draw(uint8_t b, uint16_t bg)
 {
     uint8_t p, x, y, k;
-    char d[2];
     box_bg[b] = bg;
     if (b < 3) {
         lcd_fill(box_x(b), UI_HDR_Y, UI_BOX_W, UI_HDR_H, bg);
@@ -134,8 +133,6 @@ static void box_draw(uint8_t b, uint16_t bg)
     p = b - 3; x = box_x(p % 3); y = cell_y(p);
     lcd_fill(x, y, UI_BOX_W, UI_CELL_H, bg);
     lcd_fill(x + UI_BADGE_X, y + 2, UI_BADGE_W, UI_CELL_H - 4, th(R_BADGE0 + p));
-    d[0] = (char)('1' + p); d[1] = 0;
-    lcd_text(x + UI_BADGE_X + 2, y + 6, d, 1, 2, th(R_BG), th(R_BADGE0 + p));
     for (k = 0; k < 3; k++) shown[3 + p * 3 + k][0] = 0;
 }
 
@@ -228,8 +225,9 @@ static void element(const ui_state_t *s, uint8_t e) REENT
     k = e - 3; p = k / 3; part = k % 3;
     x = box_x(p % 3); y = cell_y(p);
     st = s->state[p]; off = s->set[p] == PV_OFF;
-    full = !s->ps && st == PS_FULL;                  /* a full port's cell is tinted, so it shows from across the room */
-    bg = full ? th(R_FULL) : th(R_BOX);
+    /* a charging cell is green and a bleeding one red, like the full cell's tint: they show from across the room */
+    full = !s->ps && (st == PS_FULL || st == PS_CHARGE || st == PS_BLEED);
+    bg = st == PS_CHARGE ? th(R_GOOD) : st == PS_BLEED ? th(R_BAD) : full ? th(R_FULL) : th(R_BOX);
     box(3 + p, bg);
     if (s->ps) {                                     /* port settings: the value big, what kind of value small, a frame round the selection */
         uint8_t edit = s->ps == 2 && p == s->sel;
