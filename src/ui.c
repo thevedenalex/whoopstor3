@@ -166,10 +166,10 @@ static void frame(uint8_t x, uint8_t y, uint16_t c)
 static uint16_t status_color(uint8_t state)
 {
     switch (state) {
-    case PS_CHARGE: return th(R_VOLT);
-    case PS_FULL:   return th(R_WARN);                  /* DONE: orange on its gray cell */
+    case PS_CHARGE: return th(R_GOOD);                  /* the charging current: green */
+    case PS_FULL:   return th(R_FULLTX);                /* DONE: black on the green cell */
     case PS_FAULT:  return th(R_BAD);
-    case PS_BLEED:  return th(R_INFO);
+    case PS_BLEED:  return th(R_BAD);                   /* bleeding: red */
     case PS_WAIT:   return th(R_WAIT);
     case PS_REST:   return th(R_TEXT);                  /* white */
     default:        return th(R_WARN);
@@ -226,9 +226,9 @@ static void element(const ui_state_t *s, uint8_t e) REENT
     k = e - 3; p = k / 3; part = k % 3;
     x = box_x(p % 3); y = cell_y(p);
     st = s->state[p]; off = s->set[p] == PV_OFF;
-    /* a charging cell is green and a bleeding one red: they show from across the room; a done cell stays gray with orange text */
-    full = !s->ps && (st == PS_CHARGE || st == PS_BLEED);
-    bg = st == PS_CHARGE ? th(R_GOOD) : st == PS_BLEED ? th(R_BAD) : th(R_BOX);
+    /* a done cell is green; charging and bleeding cells stay black, their status text carries the colour */
+    full = !s->ps && st == PS_FULL;
+    bg = full ? th(R_FULL) : th(R_BOX);
     box(3 + p, bg);
     if (s->ps) {                                     /* port settings: the value big, what kind of value small, a frame round the selection */
         uint8_t edit = s->ps == 2 && p == s->sel;
@@ -249,7 +249,7 @@ static void element(const ui_state_t *s, uint8_t e) REENT
         }
     } else if (part == 0) {
         fmt_v2(t, cal_port_mv(s->v[p]));
-        fg = off ? th(R_DIM) : th(R_VOLT);
+        fg = off ? th(R_DIM) : full ? th(R_FULLTX) : th(R_VOLT);
     } else if (part == 1) {
         /* the items of a port take turns, one second each: charging: the measured current, the target; any other state its name; an idle
            port only the target, an OFF one OFF; and last the net count when there is one;
@@ -268,13 +268,9 @@ static void element(const ui_state_t *s, uint8_t e) REENT
         else scopy(t, NAME[st]);
         if (!count) pad(t, 6);                  /* wide enough to cover the unit of a count that was there */
     } else {
-        st &= 7;
-        fg = th(R_DOT0 + st);
-        if (st == PS_FAULT && !s->blink) fg = bg;              /* errors blink */
-        if (changed(e, fg)) lcd_fill(x + UI_DOT_X, y + UI_DOT_Y, UI_DOT_S, UI_DOT_S, fg);
+        if (changed(e, bg)) lcd_fill(x + UI_DOT_X, y + UI_DOT_Y, UI_DOT_S, UI_DOT_S, bg);   /* no state dots in this theme's layout */
         return;
     }
-    if (full) fg = st == PS_BLEED ? th(R_TEXT) : th(R_FULLTX);   /* text on a tinted cell: black on green, white on red */
     if (fg == bg) fg = th(R_TEXT);                               /* never in the cell's own colour (red on red) */
     k = (uint8_t)(slen(t) * 6 + (part == 1 && count ? 12 : 0));  /* the text and its unit, centred together in the cell */
     k = (uint8_t)((UI_BOX_W - k) / 2);
