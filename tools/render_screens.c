@@ -52,6 +52,16 @@ void lcd_text(uint8_t x, uint8_t y, const char *s, uint8_t sx, uint8_t sy, uint1
     }
 }
 
+void lcd_mono(uint8_t x, uint8_t y, uint8_t w, uint8_t h, const uint8_t *bits, uint16_t fg, uint16_t bg)
+{
+    unsigned r, c, stride = (w + 7) / 8;
+    for (r = 0; r < h; r++)
+        for (c = 0; c < w; c++) {
+            uint8_t b = bits[r * stride + (c >> 3)];
+            if (x + c < LCD_PX_W && y + r < LCD_PX_H) fb[y + r][x + c] = ((b >> (7 - (c & 7))) & 1) ? fg : bg;
+        }
+}
+
 static const char *outdir;
 
 static void save(const char *name)

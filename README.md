@@ -1,165 +1,199 @@
-# OpenWS3 — open firmware for the WhoopStor V3
+# OpenWS3 — открытая прошивка для WhoopStor V3
 
-<a href="https://discord.gg/n95aNxqCM"><img src="docs/discord-banner.svg" alt="Join the OpenWS3 Discord: questions, problems, news" width="880"></a>
+> **Это форк.** Отличия от оригинала [openws3/openws3](https://github.com/openws3/openws3):
+> собственная заставка (логотип VDN вместо штатного сплэша, `tools/VDN_logo.png` → `src/splash.c`
+> через `tools/gen_splash.py`) и собственная цветовая тема **NEON**, включённая по умолчанию
+> на устройстве с чистой памятью. Остальное поведение совпадает с апстримом.
 
-Open firmware for the WhoopStor V3, a six-port LiPo charger / storage unit built around the STC8H8K64U (8051 core, 64 KB flash).
-Six independent charge ports, four target voltages (4.20 V, 4.35 V, 3.80 V storage, 3.85 V storage), CC/CV charging with termination,
-storage-voltage bleed, input / rail / VCC supervision, a colour LCD UI with a settings menu, **input current and input voltage limits**
-(so it can run from a PC USB port or a weak supply), a USB monitor and button-less flashing.
+Открытая прошивка для WhoopStor V3 — шестипортового зарядного/хранилищного устройства для
+аккумуляторов LiPo на контроллере STC8H8K64U (ядро 8051, флеш 64 КБ). Шесть независимых портов
+зарядки, четыре целевых напряжения (4.20 В, 4.35 В, 3.80 В хранение, 3.85 В хранение), CC/CV-зарядка
+с завершением по току, разряд до напряжения хранения, контроль входа / шины / VCC, цветной
+LCD-интерфейс с меню настроек, **лимиты по току и напряжению входа** (можно питаться от USB-порта
+компьютера или слабого БП), USB-мониторинг и прошивка без кнопок.
 
-> **Status: early.** It runs on a real unit (display, buttons, menu, USB monitor, limits, charging) and testing is still ongoing.
-> **You are charging lithium cells with unproven firmware. Supervise it and use it at your own risk.**
-> It replaces the manufacturer's firmware: flashing is possible only through the chip's ISP loader and there is no vendor support afterwards.
-> See `HARDWARE.md` for what is known about the board and what is still assumed.
+> **Статус: ранний.** Прошивка работает на реальном устройстве (экран, кнопки, меню, USB-монитор,
+> лимиты, зарядка), испытания продолжаются.
+> **Вы заряжаете литиевые аккумуляторы непроверенным ПО. Не оставляйте процесс без присмотра —
+> всё на ваш страх и риск.**
+> Прошивка заменяет заводское ПО: залить её можно только через ISP-загрузчик чипа, и после этого
+> поддержка производителя недоступна. См. `HARDWARE.md` — что известно о плате, а что пока предположение.
 
-**Using the charger?** Read `GUIDE.md`: the buttons, the screens (with pictures), every setting and the defaults.
+**Пользуетесь зарядкой?** Читайте `GUIDE.md`: кнопки, экраны (с картинками), каждая настройка и значения по умолчанию.
 
-## Build, test, flash
+## Сборка, тесты, прошивка
 
 ```bash
-make                 # build/fw.bin                (needs SDCC 4.x)
-make test            # host unit tests: charge logic, limits, menu, settings (plain C, run on the PC)
+make                 # build/fw.bin                   (нужен SDCC 4.x)
+make test            # юнит-тесты на ПК: логика зарядки, лимиты, меню, настройки (обычный C)
+make screens         # отрисовка экранов руководства (host-сборка реального кода экранов)
 ```
 
-Flash through the STC8H USB loader (Linux, needs read/write access to `/dev/hidraw*`):
+Прошивка через USB-загрузчик STC8H (Linux, нужен доступ на чтение/запись к `/dev/hidraw*`):
 
 ```bash
-# first time, or when the firmware does not answer: put the unit in ISP mode (hold the button while plugging in USB-C), then
+# первый раз, или когда прошивка не отвечает: войдите в ISP-режим (зажмите кнопку при подключении USB-C), затем
 python3 tools/isp.py write build/fw.bin --erase
-# afterwards, while OpenWS3 runs (and nothing is charging), no button is needed:
+# позже, пока OpenWS3 работает (и ничего не заряжается), кнопка не нужна:
 python3 tools/fwmon.py flash build/fw.bin
 ```
 
-## Monitoring over USB
+## Мониторинг по USB
 
-The firmware is also a USB HID device (`34bf:1004`, product "OpenWS3"): `python3 tools/fwmon.py watch` shows boot phases, port states,
-voltages, currents, events and faults live; `start`/`stop`/`current`/`voltage` drive it. Details and report layout: `USB.md`.
+Прошивка также является USB-HID-устройством (`34bf:1004`, продукт «OpenWS3»):
+`python3 tools/fwmon.py watch` — фазы загрузки, состояния портов, напряжения, токи, события и
+ошибки в реальном времени; `start`/`stop`/`current`/`voltage` — управление. Подробности и формат
+отчётов: `USB.md`.
 
-`python3 tools/devtool.py` is a terminal UI for bench work: it switches every output by hand (port PWMs and bleed switches,
-global enable, fan, input profile, the rail as a setpoint or a raw duty) and shows every input live (port and rail voltages,
-port currents, input, VCC, thermistor, buttons, strap). The firmware keeps guards underneath (a 0.5 s link watchdog, a cut above
-4.40 V or 2.8 A per port, the rail over-voltage stop); holding both buttons on the unit leaves the mode. Not while charging.
-`tools/openws3.html` is the tool for users: open the file in Chrome or Edge (WebHID, no server, no driver) and press Connect. It opens
-in a simple view: start / stop, charge current and target voltage, each port's state, voltage and current with a 10 s plot, and a
-firmware installer for users (a guided "hold the left button while plugging in USB-C" flow for a charger that does not run OpenWS3 yet; a running unit restarts into the loader by itself). Esc stops charging.
-The Advanced view adds the raw inputs, the limiter, setpoints, an event log and developer mode (the manual controls above).
-`make` also writes `build/openws3.html`, the same page with `build/fw.bin` inside: that is the one to hand out.
+`python3 tools/devtool.py` — терминальный интерфейс для стендовой работы: ручное переключение всех
+выходов (PWM портов и ключей разряда, общее разрешение, вентилятор, профиль входа, шина как уставка
+или сырой duty) и вывод всех входов вживую (напряжения портов и шины, токи портов, вход, VCC,
+термистор, кнопки, перемычка). Защиты прошивки под этим работают (сторожевой таймер связи 0.5 с,
+отсечка выше 4.40 В или 2.8 А на порт, остановка по перенапряжению шины); выход из режима — удержание
+обеих кнопок на устройстве. Не во время зарядки.
+
+`tools/openws3.html` — инструмент для пользователей: откройте файл в Chrome или Edge (WebHID,
+без сервера и драйверов) и нажмите Connect. Простой вид: start / stop, ток и целевое напряжение
+зарядки, состояние каждого порта, напряжение и ток с графиком за 10 с, а также установщик прошивки
+(подсказка «зажмите левую кнопку при подключении USB-C» для устройства ещё без OpenWS3; работающее
+устройство само перезагружается в загрузчик). Esc останавливает зарядку.
+Расширенный вид: сырые входы, ограничитель, уставки, журнал событий и режим разработчика
+(управление вручную, как выше).
+`make` также пишет `build/openws3.html` — ту же страницу с прошивкой `build/fw.bin` внутри:
+именно этот файл и раздавайте.
 
 
-## Menu
+## Меню
 
-Press **B1 and B2 together** (within about 0.2 s of each other) and release. Holding both for 0.8 s (a beep) closes the menu and saves it.
+**B1 и B2 вместе** (в пределах ~0.2 с друг от друга) и отпустить. Удержание обеих 0.8 с (сигнал)
+закрывает меню и сохраняет его.
 
-The menu has four categories; **OK** opens one and **BACK** returns to the list of categories (from there, **BACK** closes the menu and saves).
+Меню из четырёх категорий; **OK** открывает категорию, **BACK** возвращает к списку категорий
+(оттуда **BACK** закрывает меню и сохраняет).
 
-| Category | Item | Setting |
+| Категория | Пункт | Настройка |
 |---|---|---|
-| CHARGING | VOLTAGE | 4.20 V / 4.35 V / 3.80 V storage / 3.85 V storage (not while charging) |
-| | CURRENT | charge current, 0.3 to 1.3 A in 0.1 A steps (not while charging) |
-| LIMITS | MAX IN AMPS | limit on the estimated input current: off, 0.5 to 3.0 A in 0.1 A steps, then 0.5 A steps up to 10 A. The ports are limited smoothly |
-| | MIN IN VOLTS | minimum input voltage: off, 4.80 to 5.00 V in 0.05 V steps, to 6.0 V in 0.1 V steps, then 0.5 V steps up to 25 V |
-| | BELOW MIN | what happens when the input is below that minimum: `LIMIT` reduces the charge current smoothly until the input recovers; `STOP RUN` stops charging after a second and shows `V LIMIT` |
-| | REGULATION | how the limits share the budget over the ports: `EQUAL`, `CH1 FIRST`, `HIGH V FIRST` (below) |
+| CHARGING | VOLTAGE | 4.20 В / 4.35 В / 3.80 В storage / 3.85 В storage (не во время зарядки) |
+| | CURRENT | ток зарядки, 0.3–1.3 А с шагом 0.1 А (не во время зарядки) |
+| LIMITS | MAX IN AMPS | лимит оценочного тока входа: off, 0.5–3.0 А с шагом 0.1 А, далее с шагом 0.5 А до 10 А. Порты ограничиваются плавно |
+| | MIN IN VOLTS | минимальное напряжение входа: off, 4.80–5.00 В с шагом 0.05 В, до 6.0 В с шагом 0.1 В, далее с шагом 0.5 В до 25 В |
+| | BELOW MIN | поведение при падении входа ниже минимума: `LIMIT` плавно снижает ток зарядки до восстановления входа; `STOP RUN` останавливает зарядку через секунду и показывает `V LIMIT` |
+| | REGULATION | как лимиты делят бюджет между портами: `EQUAL`, `CH1 FIRST`, `HIGH V FIRST` (ниже) |
 | PREFERENCES | SOUND | on / off |
-| | DISABLE USB POWER | `YES` keeps the USB-C input switched off for good (the XT60 powers the unit, USB is data only); `NO` (default) switches it on at start when the board straps it so |
-| | THEME | colours only, no behaviour change: `NEON` (this fork's custom theme, the default on a fresh unit), `CLASSIC` (the original look), `CALM` (colour only where it means something), `AMBER` (one hue on black, red for trouble), `HIGH CONTRAST`. Applies at once |
-| DIAGNOSTICS | | the debug pages (below) |
+| | DISABLE USB POWER | `YES` навсегда держит вход USB-C выключенным (питание от XT60, USB — только данные); `NO` (по умолчанию) включает его при старте, если плата так затянута |
+| | THEME | только цвета, поведение не меняется: `NEON` (собственная тема форка, по умолчанию на чистом устройстве), `CLASSIC` (оригинальный вид), `CALM` (цвет только там, где он что-то значит), `AMBER` (один оттенок на чёрном, красный для проблем), `HIGH CONTRAST`. Применяется сразу |
+| DIAGNOSTICS | | отладочные страницы (ниже) |
 
-Keys: the two buttons sit under the screen, **left = B1, right = B2**. A tap steps once; holding a button repeats, faster the longer it is held.
-Both buttons together are **OK**, both held for 0.8 s are **BACK**. In a list **B2** moves down and **B1** up (it wraps around, the position is shown as n/m);
-**OK** opens a category or edits the item and **BACK** goes one level up. While editing, **B2** raises the value and **B1** lowers it, **OK** confirms and **BACK** cancels (the old value comes back).
-The bottom row of the screen shows these cues in its corners. Values apply at once and are saved when the menu closes; only changed settings are written.
+Клавиши: две кнопки под экраном, **слева = B1, справа = B2**. Тап — шаг на один; удержание
+повторяет, тем быстрее, чем дольше держите. Обе вместе — **OK**, обе удержанные 0.8 с — **BACK**.
+В списке **B2** движет вниз, **B1** — вверх (с зацикливанием, позиция показывается как n/m);
+**OK** открывает категорию или правит пункт, **BACK** — уровень вверх. При правке **B2** повышает
+значение, **B1** понижает, **OK** подтверждает, **BACK** отменяет (старое значение возвращается).
+Нижний ряд экрана показывает подсказки по клавишам в углах. Значения применяются сразу и
+сохраняются при закрытии меню; записываются только изменённые настройки.
 
-**The limits.** Both limits work on one power budget, the most the charging ports may draw together (shown on diagnostics page 6). The input
-current is estimated as rail voltage x the sum of the measured port currents / (90 % x input voltage).
-The current limit sets the budget directly (limit x input voltage). With BELOW MIN on `LIMIT`, the voltage floor keeps a stored budget that shrinks
-while the input is below the floor (a weak source recovers when it is loaded less) and grows slowly once it is back 0.1 V above it; the smaller of the
-two budgets rules. With `STOP RUN` the floor does not regulate: charging stops when the input stays below it for a second.
+**Лимиты.** Оба лимита работают с одним энергетическим бюджетом — максимумом, который порты
+зарядки могут потребовать вместе (показывается на странице 6 диагностики). Входной ток оценивается
+как напряжение шины × сумма измеренных токов портов / (90 % × напряжение входа).
+Лимит тока задаёт бюджет напрямую (лимит × напряжение входа). С `LIMIT` у BELOW MIN напряжение
+пола держит сохранённый бюджет, который уменьшается, пока вход ниже пола (слабый источник
+восстанавливается под меньшей нагрузкой), и медленно растёт, когда вход вернулся выше на 0.1 В;
+действует меньший из двух бюджетов. С `STOP RUN` пол не регулирует: зарядка останавливается,
+когда вход держится ниже пола секунду.
 
-The ports only grow into the budget, never past it. Every control pass the measured port currents are compared with it: a port may raise its
-current a step only while there is room for that step, and the room goes to the ports in priority order. Above the budget (it shrinks when the
-input sags), the lowest-priority port is brought down; a higher-priority port that wants more takes its room from the lowest-priority one the
-same way. Room is handed out only once it is free as measured, so a newly connected cell cannot draw more before the others have given it up.
-REGULATION is the priority order:
+Порты растут только в бюджет, никогда — за него. Каждый такт управления измеренные токи портов
+сравниваются с бюджетом: порт может поднять ток на шаг, только пока на этот шаг есть место,
+и место отдаётся портам по приоритету. Выше бюджета (он уменьшается, когда вход проседает)
+сначала снижается порт с самым низким приоритетом; порт с более высоким приоритетом, которому
+нужно больше, забирает место у самого низкоприоритетного так же. Место отдаётся только когда
+оно свободно по измерению — воткнутая новая банка не сможет потребить больше, пока остальные
+не освободят. REGULATION — это порядок приоритета:
 
-| REGULATION | Who gets the room first |
+| REGULATION | Кто получает место первым |
 |---|---|
-| EQUAL | the port with the lowest current: the currents even out (a port that wants less leaves the rest to the others) |
-| CH1 FIRST | port 1, then port 2 ...; the highest port number is reduced first, down to switched off |
-| HIGH V FIRST | the cell with the highest voltage |
+| EQUAL | порт с наименьшим током: токи выравниваются (порту, которому нужно меньше, остальное достаётся другим) |
+| CH1 FIRST | порт 1, затем порт 2 …; самый высокий номер снижается первым, вплоть до отключения |
+| HIGH V FIRST | банка с самым высоким напряжением |
 
-A port in its taper draws less than it is set to, and the others get what it does not use. A port the limits hold with no current shows
-`LIMIT` and starts as soon as there is room. The supervisor's input gate (about 4.6 V) still applies underneath.
+Порт в тейпере потребляет меньше установленного, и остальные получают то, что он не использует.
+Порт, которого лимит держит без тока, показывает `LIMIT` и стартует, как только появится место.
+Входной порог супервизора (~4.6 В) работает под всем этим.
 
-**Running from a LiPo pack:** nothing detects the pack or its cell count. Set MIN IN VOLTS to the pack's cut-off (about 3.3 V per
-cell: 6.6 V for 2S, 13.2 V for 4S, 19.8 V for 6S) with BELOW MIN on `STOP RUN`, so charging stops before the pack is
-over-discharged. The unit itself stays on and draws a little; unplug it from the pack when done.
+**Работа от LiPo-пачки:** ничего не определяет пачку и число её банок. Задайте MIN IN VOLTS равным
+отсечке пачки (~3.3 В на банку: 6.6 В для 2S, 13.2 В для 4S, 19.8 В для 6S) с BELOW MIN на
+`STOP RUN` — зарядка остановится до переразряда пачки. Само устройство остаётся включённым и
+потребляет немного: отключите его от пачки после завершения.
 
-### Diagnostics pages
+### Страницы диагностики
 
-Opened from the menu. B2 is the next page, B1 the previous page, BACK (both held) goes back to the menu.
+Открываются из меню. B2 — следующая страница, B1 — предыдущая, BACK (обе удержаны) — назад в меню.
 
-| Page | Shows |
+| Страница | Показывает |
 |---|---|
-| 1 power | bandgap count and the VCC it implies, VIN, rail and its PWM, ADC0 (probably a thermistor), fan, strap, stack bytes never used since boot, uptime |
-| 2 port V | raw ADC count and voltage per port |
-| 3 port I | raw ADC count, mA, PWM duty, state, bleed switch |
-| 4 status | run, target voltage, current setting, targets, stop/alarm, strap, USB |
-| 5 ADC raw | all 16 channels |
-| 6 limits | estimated input current, the two limits and their modes, the budget (as power and as total port current), which ports the limits hold (H) or keep waiting (W) |
+| 1 power | счёт bandgap и подразумеваемый VCC, VIN, шина и её PWM, ADC0 (вероятно термистор), вентилятор, перемычка, байты стека неиспользованные с загрузки, аптайм |
+| 2 port V | сырой счёт АЦП и напряжение по каждому порту |
+| 3 port I | сырой счёт АЦП, мА, duty PWM, состояние, ключ разряда |
+| 4 status | run, целевое напряжение, установка тока, уставки, stop/alarm, перемычка, USB |
+| 5 ADC raw | все 16 каналов |
+| 6 limits | оценочный входной ток, оба лимита и их режимы, бюджет (как мощность и как суммарный ток портов), какие порты держатся (H) или ждут (W) |
 
-## Using it
+## Использование
 
-| Input | Action |
+| Вход | Действие |
 |---|---|
-| Button 1, tap | current setting +0.1 A (0.3 … 1.3 A, wraps); ignored while charging. Taps are saved 3 s after the last one, or when charging starts |
-| Button 1, hold (0.35 s) | start / stop charging |
-| Button 2, tap | target voltage: 4.20 V → 4.35 V → 3.80 V storage → 3.85 V storage; ignored while charging |
-| Button 2, hold (0.5 s) | port settings (below) |
-| Both buttons, tap | open the menu |
+| Кнопка 1, тап | текущая установка +0.1 А (0.3 … 1.3 А, с зацикливанием); игнорируется во время зарядки. Тапы сохраняются через 3 с после последнего, либо при старте зарядки |
+| Кнопка 1, удержание (0.35 с) | старт / стоп зарядки |
+| Кнопка 2, тап | целевое напряжение: 4.20 В → 4.35 В → 3.80 В storage → 3.85 В storage; игнорируется во время зарядки |
+| Кнопка 2, удержание (0.5 с) | настройки портов (ниже) |
+| Обе кнопки, тап | открыть меню |
 
-Header: set current (with a `*` when some port has its own current or is off), input voltage, target voltage (red while charging).
-Cells: port voltage, and below it the measured current while charging, for one second in four the current the port charges at
-(`>0.8A`), and `LIMIT` when a user limit keeps the port waiting with no current. An idle port shows the current it will charge at
-(`>0.5A`), or `OFF` (dimmed) if it sits the run out; otherwise `TEST` / `REST` / `WAIT` / `DONE` / `BLEED` / `ERR`. The dot shows the state.
+Шапка: установленный ток (с `*`, если у какого-то порта свой ток или он выключен), входное
+напряжение, целевое напряжение (красным во время зарядки).
+Ячейки: напряжение порта, под ним измеренный ток во время зарядки, одну секунду из четырёх —
+ток, которым порт заряжается (`>0.8A`), и `LIMIT`, когда пользовательский лимит держит порт
+без тока. Простаивающий порт показывает ток, которым он будет заряжаться (`>0.5A`), или `OFF`
+(приглушено), если он сидит в этом цикле; иначе `TEST` / `REST` / `WAIT` / `DONE` / `BLEED` / `ERR`.
+Точка показывает состояние.
 
-**Port settings.** Each port can have its own current, or be left out of the run. Hold button 2 on the main screen: the cells
-show each port's value (`AUTO` = the set current in the header, `SET` = its own, `OFF`) and port 1 is framed.
+**Настройки портов.** У каждого порта может быть свой ток, или его можно исключить из цикла.
+Удерживайте кнопку 2 на главном экране: ячейки показывают значение каждого порта (`AUTO` =
+установленный ток из шапки, `SET` = свой, `OFF`), порт 1 обрамлён.
 
-| Input | Selecting a port | Editing its value |
+| Вход | Выбор порта | Правка значения |
 |---|---|---|
-| Button 1 / 2, tap | previous / next port | value down / up: `OFF` < `AUTO` < 0.3 … 1.3 A (holding repeats) |
-| Both buttons, tap | edit this port | confirm |
-| Both buttons, hold | done (saves) | cancel (the old value comes back) |
-| Nothing for 10 s | done (saves) | cancel, done |
+| Кнопка 1 / 2, тап | предыдущий / следующий порт | значение вниз / вверх: `OFF` < `AUTO` < 0.3 … 1.3 А (удержание повторяет) |
+| Обе кнопки, тап | править этот порт | подтвердить |
+| Обе кнопки, удержание | готово (сохраняет) | отмена (старое значение возвращается) |
+| Ничего 10 с | готово (сохраняет) | отмена, готово |
 
-While charging the values are shown but cannot be changed (`LOCKED`). Button 1 on the main screen still sets the current that the
-`AUTO` ports use.
+Во время зарядки значения видны, но не меняются (`LOCKED`). Кнопка 1 на главном экране по-прежнему
+задаёт ток для портов `AUTO`.
 
-## Layout
+## Структура
 
 ```
-src/board.h        pins, ADC channels, PWM — single source of truth
-src/hal.c          the only code that touches registers          src/lcd.c   ST7735S driver (asm byte shifter)
-src/chg.c          per-port charge state machine (pure)           src/sup.c   rail / input / VCC supervision (pure)
-src/limits.c       input current / voltage limits (pure)          src/menu.c  settings menu (pure), rowbuf.c text rows
-src/ctl.c          rail PI, cal.c units, fmt.c text, input_pure.c buttons, buzz_pure.c patterns, cfg*.c settings
-src/usb.c          USB HID monitor (telemetry + commands)         src/ui.c    screens
-src/dev.c          developer mode: outputs set by the host, guards  src/portset.c  port settings mode (pure)
-src/app.c          boot sequence, 4.5 ms control pass             src/font.c  GENERATED from tools/font5x7.txt
-src/cond.c         screens of the fatal / waiting conditions      src/tele.c  telemetry pages
-test/              host tests (C)                                 tools/      fwmon.py (USB monitor / flasher), devtool.py, openws3.html (web tool), bundle.py, isp.py, render_screens.* (the pictures in GUIDE.md)
+src/board.h        пины, каналы АЦП, PWM — единый источник истины
+src/hal.c          единственный код, трогающий регистры                  src/lcd.c   драйвер ST7735S (ассемблерный сдвигатель байт)
+src/chg.c          машина состояний зарядки порта (чистая)              src/sup.c   контроль шины / входа / VCC (чистая)
+src/limits.c       лимиты тока / напряжения входа (чистая)               src/menu.c  меню настроек (чистое), rowbuf.c строки текста
+src/ctl.c          PI шины, cal.c единицы, fmt.c текст, input_pure.c кнопки, buzz_pure.c паттерны, cfg*.c настройки
+src/usb.c          USB HID монитор (телеметрия + команды)                src/ui.c    экраны
+src/dev.c          режим разработчика: выходы с хоста, защиты            src/portset.c режим настроек портов (чистый)
+src/app.c          последовательность загрузки, такт управления 4.5 мс   src/font.c  СГЕНЕРИРОВАН из tools/font5x7.txt
+src/cond.c         экраны фатальных / ожидающих состояний                src/tele.c  страницы телеметрии
+src/splash.c/h     СГЕНЕРИРОВАНЫ из tools/VDN_logo.png заставки форка  src/theme.c цветовые темы (чистый)
+test/              тесты на хосте (C)                                      tools/      fwmon.py (USB монитор / прошивальщик), devtool.py, openws3.html (веб-инструмент), bundle.py, isp.py, gen_font.py, gen_splash.py, render_screens.* (картинки GUIDE.md)
 ```
 
-"Pure" files have no hardware access and are what the host tests compile.
+«Чистые» файлы не трогают железо — именно их компилируют host-тесты.
 
-## Build rules
+## Правила сборки
 
-1. No initialised XRAM variables (SDCC's startup would drive `P2` high, which is a power-path port on this board).
-2. Large memory model (not small: out of direct RAM; not medium: `MOVX @Ri` uses `P2`).
-3. The timer ISR lives in `main.c` (SDCC only emits the vector there).
-4. `int` is 16 bits here: any sum that can pass 65535 is done in `uint32_t`.
+1. Без инициализированных переменных в XRAM (стартовый код SDCC поднял бы `P2` — на этой плате это порт силового пути).
+2. Large memory model (не small: прямой RAM переполнен; не medium: `MOVX @Ri` использует `P2`).
+3. Таймерный ISR живёт в `main.c` (только там SDCC эмитит вектор).
+4. `int` здесь 16 бит: любая сумма, которая может превысить 65535, делается в `uint32_t`.
 
-## License
+## Лицензия
 
-MIT, see `LICENSE`.
+MIT, см. `LICENSE`.

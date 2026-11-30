@@ -118,6 +118,20 @@ void lcd_fill(uint8_t x, uint8_t y, uint8_t w, uint8_t h, uint16_t color)
     CS = 1;
 }
 
+void lcd_mono(uint8_t x, uint8_t y, uint8_t w, uint8_t h, const uint8_t *bits, uint16_t fg, uint16_t bg) REENT
+{
+    uint16_t i, n = (uint16_t)w * h;
+    uint8_t fh = fg >> 8, fl = fg & 0xFF, bh = bg >> 8, bl = bg & 0xFF;
+    uint8_t stride = (uint8_t)((w + 7) / 8);
+    window(x, y, w, h);
+    for (i = 0; i < n; i++) {
+        uint8_t col = (uint8_t)(i % w);
+        uint8_t b = bits[(i / w) * stride + (col >> 3)];
+        if ((b >> (7 - (col & 7))) & 1) { tx(fh); tx(fl); } else { tx(bh); tx(bl); }
+    }
+    CS = 1;
+}
+
 /* the small letters, a column per byte, bit 0 = the top of five rows: M, A, H */
 static const CODE uint8_t SMALL[9] = { 0x1F, 0x06, 0x1F,  0x1E, 0x05, 0x1E,  0x1F, 0x04, 0x1F };
 
